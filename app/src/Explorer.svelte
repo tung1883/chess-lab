@@ -53,6 +53,10 @@
   }
   const drawn = $derived.by(() => {
     if (sel) return steps(sel, picked.startsWith("white") ? W : B);
+    // the board view opens on each side's most common plan
+    const top = view === "board" ? [steps(data?.plans?.white[0], W), steps(data?.plans?.black[0], B)] : [];
+    const planned = { arrows: top.flatMap((t) => t.arrows), nums: top.flatMap((t) => t.nums) };
+    if (planned.arrows.length) return planned;
     const moves = data?.moves ?? [];
     if (view === "road")
       return {
@@ -82,6 +86,8 @@
   const caption = $derived.by(() => {
     if (sel) return "Arrows: the plan you picked, numbered in order, over the next 12 moves.";
     if (view === "two") return "Arrows: each side's plans A to C, played at any point in the next 12 moves.";
+    if (view === "board" && (data?.plans?.white.length || data?.plans?.black.length))
+      return "Arrows: plan A for White (orange) and Black (blue), over the next 12 moves. Click a plan to see it alone.";
     return "Arrows: the next move. Thicker means played more often.";
   });
 

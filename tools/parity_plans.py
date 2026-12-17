@@ -23,3 +23,6 @@ for side in ("white", "black"):
     print(f"{side}: prototype {len(r)}, lab {len(m)}, identical {same}")
     for k in set(r) ^ set(m):
         print("   only in", "prototype" if k in r else "lab", [chess.square_name(a) + chess.square_name(b) for a, b in k], r.get(k, m.get(k)))
+    for k in set(r) & set(m):
+        if r[k] != m[k]:
+            print("   share differs", [chess.square_name(a) + chess.square_name(b) for a, b in k], "prototype", r[k], "lab", m[k])

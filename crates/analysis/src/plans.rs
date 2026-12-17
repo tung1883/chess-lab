@@ -156,7 +156,7 @@ fn label(step: Step) -> String {
 fn pick(counts: HashMap<Vec<Step>, Count>, total: usize) -> Vec<Plan> {
     let common: Vec<(Vec<Step>, Count)> = counts.into_iter().filter(|(_, c)| c.games as f64 >= total as f64 * MIN_SHARE).collect();
     let absorbed = |k: &[Step], c: &Count| {
-        common.iter().any(|(o, w)| o.len() > k.len() && k.iter().all(|s| o.contains(s)) && w.games as f64 >= ABSORB * c.games as f64)
+        common.iter().any(|(o, w)| o.len() > k.len() && k.iter().all(|s| o.contains(s)) && o.iter().any(|s| !k.contains(s)) && w.games as f64 >= ABSORB * c.games as f64)
     };
     let mut keep: Vec<usize> = (0..common.len()).filter(|&i| !absorbed(&common[i].0, &common[i].1)).collect();
     keep.sort_by(|&a, &b| common[b].1.games.cmp(&common[a].1.games).then_with(|| common[a].0.cmp(&common[b].0)));

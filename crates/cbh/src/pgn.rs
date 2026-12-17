@@ -1,9 +1,11 @@
 //! SAN and movetext, in the same token layout python-chess writes (so output can be compared).
 
+use crate::annotations::{Annotation, Note};
 use crate::decode::{Promotion, RawMove, Tree};
 use shakmaty::san::SanPlus;
 use shakmaty::uci::UciMove;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, FromSetup, Move, Position, PositionError, Role, Square};
+use std::collections::HashMap;
 
 /// The legal move matching a decoded one.
 pub fn to_move(pos: &Chess, raw: RawMove) -> Option<Move> {
@@ -58,7 +60,53 @@ fn push(out: &mut String, token: &str) {
 /// Returns `None` if a move on the written path is illegal (a corrupt game).
 pub fn movetext(start: &Chess, tree: &Tree, variations: bool) -> Option<String> {
     let mut out = String::new();
-    write_line(&mut out, tree, 0, start.clone(), variations, true)?;
+    write_line(&mut out, tree, 0, start.clone(), variations, true, &HashMap::new())?;
+    Some(out)
+}
+
+/// What annotations add around one move.
+#[derive(Default)]
+struct Extra {
+    before: Vec<String>,
+    nags: Vec<String>,
+    after: Vec<String>,
+}
+
+fn colour(c: u8) -> char {
+    match c {
+        3 => 'Y',
+        4 => 'R',
+        _ => 'G',
+    }
+}
+
+/// Movetext with comments, symbols and drawings.
+pub fn annotated_movetext(start: &Chess, tree: &Tree, notes: &[Annotation]) -> Option<String> {
+    let mut extras: HashMap<u32, Extra> = HashMap::new();
+    let mut game = Vec::new();
+    let comment = |t: &str| format!("{{{}}}", t.replace('}', ")").split_whitespace().collect::<Vec<_>>().join(" "));
+    let square = |s: u8| Square::new(s as u32).to_string();
+    for a in notes {
+        // node 0 is the start position, so move n is node n + 1
+        let e = a.ply.map(|p| extras.entry(p + 1).or_default());
+        match (&a.note, e) {
+            (Note::Text { before: true, text, .. }, Some(e)) => e.before.push(comment(text)),
+            (Note::Text { text, .. }, Some(e)) => e.after.push(comment(text)),
+            (Note::Text { text, .. }, None) => game.push(comment(text)),
+            (Note::Symbols(n), Some(e)) => e.nags.extend(n.iter().map(|n| format!("${n}"))),
+            (Note::Squares(v), Some(e)) if !v.is_empty() => {
+                let list: Vec<String> = v.iter().map(|&(c, s)| format!("{}{}", colour(c), square(s))).collect();
+                e.after.push(format!("{{[%csl {}]}}", list.join(",")));
+            }
+            (Note::Arrows(v), Some(e)) if !v.is_empty() => {
+                let list: Vec<String> = v.iter().map(|&(c, a, b)| format!("{}{}{}", colour(c), square(a), square(b))).collect();
+                e.after.push(format!("{{[%cal {}]}}", list.join(",")));
+            }
+            _ => {}
+        }
+    }
+    let mut out = game.join(" ");
+    write_line(&mut out, tree, 0, start.clone(), true, true, &extras)?;
     Some(out)
 }
 
@@ -71,28 +119,47 @@ fn number(pos: &Chess, force: bool) -> Option<String> {
     }
 }
 
+/// One move with its number and annotations.
+fn write_move(out: &mut String, pos: &mut Chess, tree: &Tree, node: u32, force: bool, extras: &HashMap<u32, Extra>) -> Option<()> {
+    let extra = extras.get(&node);
+    for c in extra.iter().flat_map(|e| &e.before) {
+        push(out, c);
+    }
+    if let Some(n) = number(pos, force) {
+        push(out, &n);
+    }
+    let san = play(pos, tree.nodes[node as usize].mv)?;
+    push(out, &san);
+    for c in extra.iter().flat_map(|e| e.nags.iter().chain(&e.after)) {
+        push(out, c);
+    }
+    Some(())
+}
+
 /// Writes the continuation below `node`. Iterative along the main line, recursive for variations.
-fn write_line(out: &mut String, tree: &Tree, mut node: u32, mut pos: Chess, variations: bool, mut force: bool) -> Option<()> {
+fn write_line(
+    out: &mut String,
+    tree: &Tree,
+    mut node: u32,
+    mut pos: Chess,
+    variations: bool,
+    mut force: bool,
+    extras: &HashMap<u32, Extra>,
+) -> Option<()> {
     loop {
         let children = &tree.nodes[node as usize].children;
         let Some(&main) = children.first() else { return Some(()) };
         let before = pos.clone();
-        if let Some(n) = number(&pos, force) {
-            push(out, &n);
-        }
-        let san = play(&mut pos, tree.nodes[main as usize].mv)?;
-        push(out, &san);
-        force = false;
+        write_move(out, &mut pos, tree, main, force, extras)?;
+        // a comment interrupts the flow, so the next move needs its number again
+        force = extras.get(&main).is_some_and(|e| !e.after.is_empty());
         if variations {
             for &side in &children[1..] {
                 push(out, "(");
                 let mut side_pos = before.clone();
-                if let Some(n) = number(&side_pos, true) {
-                    push(out, &n);
-                }
-                let san = play(&mut side_pos, tree.nodes[side as usize].mv)?;
-                push(out, &san);
-                write_line(out, tree, side, side_pos, variations, false)?;
+                write_move(out, &mut side_pos, tree, side, true, extras)?;
+                let again = extras.get(&side).is_some_and(|e| !e.after.is_empty());
+                write_line(out, tree, side, side_pos, variations, again, extras)?;
                 push(out, ")");
                 force = true;
             }

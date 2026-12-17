@@ -1,3 +1,4 @@
+mod annotations;
 mod convert;
 mod index;
 mod plans;
@@ -69,6 +70,8 @@ enum Command {
         #[arg(long, default_value_t = 2000)]
         samples: usize,
     },
+    /// Check how annotations line up with the moves they belong to.
+    CheckAnnotations { cbh: PathBuf },
     /// Print "record<TAB>movetext with variations", for differential tests.
     Dump {
         cbh: PathBuf,
@@ -91,6 +94,7 @@ fn main() -> Result<()> {
         }
         Command::Plans { index: dir, moves, min_elo, dump_sample } => plans::plans(&dir, &moves, min_elo, dump_sample.as_deref()),
         Command::Check { index: dir, cbh, records, samples } => index::check(&dir, &cbh, records, samples),
+        Command::CheckAnnotations { cbh } => annotations::check(&cbh),
         Command::Dump { cbh, from, step, count } => convert::dump(&cbh, from, step, count),
     }
 }

@@ -1,8 +1,10 @@
 //! Stockfish: finding it, and running several copies over many positions.
 
+mod install;
 mod score;
 mod uci;
 
+pub use install::{download, engine_dir};
 pub use score::Score;
 pub use uci::{Analysis, Analyzer, Engine, EngineOpts};
 
@@ -12,12 +14,15 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-/// `$STOCKFISH_PATH`, then the copy spiel downloaded, then `stockfish` on PATH.
+/// `$STOCKFISH_PATH`, then a copy this app or spiel downloaded, then `stockfish` on PATH.
 pub fn find() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("STOCKFISH_PATH").map(PathBuf::from) {
         if p.is_file() {
             return Some(p);
         }
+    }
+    if let Some(p) = engine_dir().map(|d| d.join("stockfish.exe")).filter(|p| p.is_file()) {
+        return Some(p);
     }
     if let Some(p) = std::env::var_os("APPDATA").map(|a| Path::new(&a).join("spiel").join("engine").join("stockfish.exe")) {
         if p.is_file() {

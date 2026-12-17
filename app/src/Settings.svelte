@@ -21,6 +21,16 @@
       message = String(e);
     }
   }
+  async function download() {
+    busy = "Downloading…";
+    try {
+      message = await invoke("download_engine");
+    } catch (e) {
+      message = String(e);
+    }
+    busy = "";
+    onchange();
+  }
   async function build() {
     await save();
     busy = "Starting…";
@@ -48,5 +58,8 @@
 <div class="panel">
   <div>Indexed games: {status?.games?.toLocaleString() ?? "none"}</div>
   {#if status?.problem}<div class="error">{status.problem}</div>{/if}
-  <div>Stockfish: {status?.engine ?? "not found. Set STOCKFISH_PATH or put stockfish.exe on PATH."}</div>
+  <div>Stockfish: {status?.engine ?? "not found"}</div>
+  {#if status && !status.engine}
+    <div class="row"><button class="on" onclick={download} disabled={!!busy}>{busy || "Download Stockfish"}</button><span class="small">From the official releases on GitHub.</span></div>
+  {/if}
 </div>

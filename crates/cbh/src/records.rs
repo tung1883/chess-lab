@@ -12,6 +12,7 @@ fn be3(b: &[u8]) -> u32 {
 impl Header<'_> {
     pub fn is_game(&self) -> bool { self.0[0] & 0x01 != 0 }
     pub fn is_deleted(&self) -> bool { self.0[0] & 0x80 != 0 }
+    pub fn annotation_offset(&self) -> usize { u32::from_be_bytes(self.0[5..9].try_into().unwrap()) as usize }
     pub fn game_offset(&self) -> usize { u32::from_be_bytes(self.0[1..5].try_into().unwrap()) as usize }
     pub fn white_id(&self) -> u32 { be3(&self.0[9..12]) }
     pub fn black_id(&self) -> u32 { be3(&self.0[12..15]) }

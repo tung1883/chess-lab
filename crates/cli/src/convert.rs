@@ -22,7 +22,8 @@ fn tag(out: &mut String, key: &str, value: &str) {
 fn one(db: &Database, i: usize) -> Result<String, Skip> {
     let h = db.header(i);
     let game = db.game(h)?;
-    let moves = cbh::movetext(&game.start, &game.tree, true).ok_or(Skip::Corrupt("illegal move"))?;
+    let notes = db.annotations(i).unwrap_or_default();
+    let moves = cbh::annotated_movetext(&game.start, &game.tree, &notes).ok_or(Skip::Corrupt("illegal move"))?;
     let (event, site) = db.tournament(h.tournament_id());
     let (round, sub) = h.round();
     let mut s = String::new();

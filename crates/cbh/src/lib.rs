@@ -1,12 +1,15 @@
-//! Reader for ChessBase databases (.cbh headers, .cbg games, .cbp players, .cbt tournaments).
+//! Reader for ChessBase databases (.cbh headers, .cbg games, .cbp players, .cbt tournaments,
+//! .cba annotations).
 
+mod annotations;
 mod decode;
 mod pgn;
 mod records;
 mod tables;
 
+pub use annotations::{read as read_annotations, Annotation, Note};
 pub use decode::{decode, Node, Promotion, RawMove, Setup, Tree};
-pub use pgn::{movetext, to_move};
+pub use pgn::{annotated_movetext, movetext, to_move};
 pub use records::{eco_name, player_name, tournament, GameResult, Header, HEADER_RECORD};
 
 use anyhow::{Context, Result};
@@ -19,6 +22,7 @@ use std::path::Path;
 pub struct Database {
     cbh: Mmap,
     cbg: Mmap,
+    cba: Option<Mmap>,
     // small, randomly accessed: read whole instead of paging in
     cbp: Vec<u8>,
     cbt: Vec<u8>,
@@ -55,7 +59,7 @@ impl Database {
             let p = path.with_extension(ext);
             std::fs::read(&p).with_context(|| format!("cannot read {}", p.display()))
         };
-        Ok(Database { cbh: map("cbh")?, cbg: map("cbg")?, cbp: read("cbp")?, cbt: read("cbt")? })
+        Ok(Database { cbh: map("cbh")?, cbg: map("cbg")?, cba: map("cba").ok(), cbp: read("cbp")?, cbt: read("cbt")? })
     }
 
     /// Number of records, including record 0 (the file header).
@@ -65,6 +69,14 @@ impl Database {
 
     pub fn header(&self, i: usize) -> Header<'_> {
         Header(&self.cbh[i * HEADER_RECORD..(i + 1) * HEADER_RECORD])
+    }
+
+    /// Comments and drawings of record `i`. `None` if the block is damaged.
+    pub fn annotations(&self, i: usize) -> Option<Vec<Annotation>> {
+        match &self.cba {
+            Some(cba) => read_annotations(cba, self.header(i).annotation_offset(), i),
+            None => Some(Vec::new()),
+        }
     }
 
     pub fn player(&self, id: u32) -> String { player_name(&self.cbp, id) }

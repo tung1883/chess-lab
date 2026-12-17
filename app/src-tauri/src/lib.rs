@@ -227,6 +227,14 @@ fn find_leaks(app: AppHandle, state: State<AppState>, text: String, name: String
     })())
 }
 
+#[tauri::command(async)]
+fn download_engine() -> Reply<String> {
+    reply((|| {
+        let dir = engine::engine_dir().ok_or_else(|| anyhow!("no local data folder"))?;
+        Ok(format!("Installed {}", engine::download(&dir)?.display()))
+    })())
+}
+
 #[tauri::command]
 fn get_settings(state: State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
@@ -292,6 +300,7 @@ pub fn run() {
             get_settings,
             save_settings,
             status,
+            download_engine,
             build_index,
             games::search_games,
             games::game_pgn,

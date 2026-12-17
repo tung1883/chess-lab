@@ -5,3 +5,5 @@ target/
 /tools/*.tsv
 __pycache__/
 node_modules/
+app/dist/
+app/src-tauri/gen/

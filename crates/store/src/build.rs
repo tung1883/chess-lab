@@ -4,11 +4,72 @@ use anyhow::{bail, Context, Result};
 use cbh::Database;
 use rayon::prelude::*;
 use shakmaty::{Chess, Position};
-use std::fs::{self, File};
-use std::io::{BufWriter, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 
 const CHUNK: usize = 100_000;
+/// Buckets sorted at once. Each takes about 20 MB while being sorted at full database size.
+const SORTERS: usize = 8;
+
+/// Written after every chunk so an interrupted build continues instead of starting over.
+#[derive(Default)]
+struct Checkpoint {
+    source: String,
+    next: usize,
+    games: usize,
+    skipped: usize,
+    plies: u64,
+    positions: u64,
+    starts_len: u64,
+    bucket_lens: Vec<u64>,
+}
+
+impl Checkpoint {
+    fn load(path: &Path, source: &str) -> Option<Checkpoint> {
+        let text = fs::read_to_string(path).ok()?;
+        let mut lines = text.lines();
+        if lines.next()? != source {
+            return None; // a different database, size or depth: start again
+        }
+        let mut n = lines.next()?.split(' ').map(|v| v.parse::<u64>().ok());
+        let mut c = Checkpoint {
+            source: source.into(),
+            next: n.next()?? as usize,
+            games: n.next()?? as usize,
+            skipped: n.next()?? as usize,
+            plies: n.next()??,
+            positions: n.next()??,
+            starts_len: n.next()??,
+            bucket_lens: Vec::new(),
+        };
+        c.bucket_lens = lines.next()?.split(' ').filter_map(|v| v.parse().ok()).collect();
+        (c.bucket_lens.len() == BUCKETS).then_some(c)
+    }
+
+    /// Atomic: a crash leaves either the old checkpoint or the new one.
+    fn save(&self, path: &Path) -> Result<()> {
+        let lens: Vec<String> = self.bucket_lens.iter().map(u64::to_string).collect();
+        let tmp = path.with_extension("tmp");
+        fs::write(
+            &tmp,
+            format!(
+                "{}\n{} {} {} {} {} {}\n{}\n",
+                self.source, self.next, self.games, self.skipped, self.plies, self.positions, self.starts_len, lens.join(" ")
+            ),
+        )?;
+        fs::rename(&tmp, path)?;
+        Ok(())
+    }
+}
+
+/// Opens a file for appending after cutting it back to `len` bytes.
+fn resume_file(path: &Path, len: u64, capacity: usize) -> Result<BufWriter<File>> {
+    let mut f = OpenOptions::new().write(true).create(true).truncate(false).open(path).with_context(|| format!("cannot open {}", path.display()))?;
+    f.set_len(len)?;
+    f.seek(SeekFrom::End(0))?;
+    Ok(BufWriter::with_capacity(capacity, f))
+}
 
 pub struct BuildReport {
     pub games: usize,
@@ -64,7 +125,7 @@ fn parse(db: &Database, i: usize, max_ply: u8) -> Option<Parsed> {
     Some(Parsed { record, moves, fen: game.fen, hashes })
 }
 
-/// Builds the store for `cbh` in `out`. Rebuilds from scratch; `meta.txt` marks completion.
+/// Builds the store for `cbh` in `out`, continuing an interrupted build; `meta.txt` marks completion.
 pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, progress: &dyn Fn(&str, usize, usize)) -> Result<BuildReport> {
     let db = Database::open(cbh_path)?;
     let end = limit.map_or(db.len(), |n| (n + 1).min(db.len()));
@@ -77,53 +138,64 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
     fs::copy(cbh_path.with_extension("cbp"), out.join("players.cbp"))?;
     fs::copy(cbh_path.with_extension("cbt"), out.join("events.cbt"))?;
 
-    let create = |name: &str| -> Result<BufWriter<File>> { Ok(BufWriter::with_capacity(1 << 20, File::create(out.join(name))?)) };
-    let (mut games_out, mut moves_out, mut starts_out) = (create("games.bin")?, create("moves.bin")?, create("starts.tsv")?);
+    let state = out.join("build.state");
+    let source = format!("{} records={} max_ply={max_ply}", cbh_path.display(), end);
+    let mut cp = Checkpoint::load(&state, &source)
+        .unwrap_or_else(|| Checkpoint { source: source.clone(), next: 1, bucket_lens: vec![0; BUCKETS], ..Default::default() });
+    let mut games_out = resume_file(&out.join("games.bin"), (cp.games * GAME_RECORD) as u64, 1 << 20)?;
+    let mut moves_out = resume_file(&out.join("moves.bin"), cp.plies * 2, 1 << 20)?;
+    let mut starts_out = resume_file(&out.join("starts.tsv"), cp.starts_len, 1 << 16)?;
     let mut buckets = (0..BUCKETS)
-        .map(|b| Ok(BufWriter::with_capacity(1 << 16, File::create(pos_dir.join(format!("{b:03x}.bin")))?)))
+        .map(|b| resume_file(&pos_dir.join(format!("{b:03x}.bin")), cp.bucket_lens[b], 1 << 16))
         .collect::<Result<Vec<_>>>()?;
 
-    let (mut games, mut skipped, mut plies, mut positions) = (0usize, 0usize, 0u64, 0u64);
-    for start in (1..end).step_by(CHUNK) {
+    for start in (cp.next..end).step_by(CHUNK) {
         let stop = (start + CHUNK).min(end);
         let parsed: Vec<_> = (start..stop).into_par_iter().map(|i| parse(&db, i, max_ply)).collect();
         let mut record_bytes = Vec::with_capacity(CHUNK * GAME_RECORD);
         for p in parsed {
             let Some(mut p) = p else {
-                skipped += 1;
+                cp.skipped += 1;
                 continue;
             };
-            p.record.moves_at = plies;
+            p.record.moves_at = cp.plies;
             p.record.write(&mut record_bytes);
             for m in &p.moves {
                 moves_out.write_all(&m.to_le_bytes())?;
             }
             if let Some(fen) = &p.fen {
-                writeln!(starts_out, "{games}\t{fen}")?;
+                let line = format!("{}\t{fen}\n", cp.games);
+                starts_out.write_all(line.as_bytes())?;
+                cp.starts_len += line.len() as u64;
             }
             for &(hash, ply) in &p.hashes {
                 let mut e = [0u8; ENTRY];
                 e[..8].copy_from_slice(&hash.to_le_bytes());
-                e[8..].copy_from_slice(&((games as u32) << 8 | ply as u32).to_le_bytes());
-                buckets[bucket(hash)].write_all(&e)?;
+                e[8..].copy_from_slice(&((cp.games as u32) << 8 | ply as u32).to_le_bytes());
+                let b = bucket(hash);
+                buckets[b].write_all(&e)?;
+                cp.bucket_lens[b] += ENTRY as u64;
             }
-            positions += p.hashes.len() as u64;
-            plies += p.moves.len() as u64;
-            games += 1;
+            cp.positions += p.hashes.len() as u64;
+            cp.plies += p.moves.len() as u64;
+            cp.games += 1;
         }
         games_out.write_all(&record_bytes)?;
+        games_out.flush()?;
+        moves_out.flush()?;
+        starts_out.flush()?;
+        for b in &mut buckets {
+            b.flush()?;
+        }
+        cp.next = stop;
+        cp.save(&state)?;
         progress("reading games", stop - 1, end - 1);
     }
-    games_out.flush()?;
-    moves_out.flush()?;
-    starts_out.flush()?;
-    for mut b in buckets {
-        b.flush()?;
-    }
+    drop((games_out, moves_out, starts_out, buckets));
 
     // sort each bucket in memory; a few at a time to bound memory use
     let ids: Vec<usize> = (0..BUCKETS).collect();
-    for (n, group) in ids.chunks(32).enumerate() {
+    for (n, group) in ids.chunks(SORTERS).enumerate() {
         group.par_iter().try_for_each(|b| -> Result<()> {
             let path = pos_dir.join(format!("{b:03x}.bin"));
             let data = fs::read(&path)?;
@@ -137,11 +209,14 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
                 sorted.extend_from_slice(&h.to_le_bytes());
                 sorted.extend_from_slice(&g.to_le_bytes());
             }
-            fs::write(&path, sorted)?;
+            let tmp = path.with_extension("tmp");
+            fs::write(&tmp, sorted)?;
+            fs::rename(&tmp, &path)?;
             Ok(())
         })?;
-        progress("sorting the index", (n + 1) * 32, BUCKETS);
+        progress("sorting the index", (n + 1) * SORTERS, BUCKETS);
     }
-    fs::write(out.join("meta.txt"), format!("games={games}\nmax_ply={max_ply}\npositions={positions}\n"))?;
-    Ok(BuildReport { games, skipped, positions })
+    fs::write(out.join("meta.txt"), format!("games={}\nmax_ply={max_ply}\npositions={}\n", cp.games, cp.positions))?;
+    fs::remove_file(&state)?;
+    Ok(BuildReport { games: cp.games, skipped: cp.skipped, positions: cp.positions })
 }

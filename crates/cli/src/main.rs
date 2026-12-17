@@ -1,5 +1,6 @@
 mod convert;
 mod index;
+mod plans;
 mod verify;
 
 use anyhow::Result;
@@ -47,6 +48,18 @@ enum Command {
         #[arg(long)]
         player: Option<String>,
     },
+    /// Both sides' plans at a position, as JSON.
+    Plans {
+        index: PathBuf,
+        /// SAN moves from the start.
+        #[arg(long, default_value = "")]
+        moves: String,
+        #[arg(long, default_value_t = 2200)]
+        min_elo: u16,
+        /// Also write the sampled games, for comparison with another implementation.
+        #[arg(long)]
+        dump_sample: Option<PathBuf>,
+    },
     /// Check the index against a brute-force replay.
     Check {
         index: PathBuf,
@@ -76,6 +89,7 @@ fn main() -> Result<()> {
         Command::Query { index: dir, fen, moves, min_elo, player } => {
             index::query(&dir, fen.as_deref(), moves.as_deref(), store::Filter { min_elo, player, ..Default::default() })
         }
+        Command::Plans { index: dir, moves, min_elo, dump_sample } => plans::plans(&dir, &moves, min_elo, dump_sample.as_deref()),
         Command::Check { index: dir, cbh, records, samples } => index::check(&dir, &cbh, records, samples),
         Command::Dump { cbh, from, step, count } => convert::dump(&cbh, from, step, count),
     }

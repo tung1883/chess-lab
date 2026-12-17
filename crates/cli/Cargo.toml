@@ -7,6 +7,8 @@ license.workspace = true
 [dependencies]
 cbh = { path = "../cbh" }
 store = { path = "../store" }
+analysis = { path = "../analysis" }
+serde_json.workspace = true
 shakmaty.workspace = true
 anyhow.workspace = true
 rayon.workspace = true

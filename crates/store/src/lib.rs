@@ -5,6 +5,7 @@ mod format;
 mod query;
 
 pub use build::{build, BuildReport};
+pub use cbh::RawMove;
 pub use format::{unpack, Record};
 pub use query::{Filter, Hit, MoveStat, Stats, Store};
 

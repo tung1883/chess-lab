@@ -111,9 +111,10 @@
     {/each}
     {#each nums as n}
       {@const [x, y] = at(n.sq)}
+      {@const half = Math.max(20, String(n.n).length * 8)}
       <g pointer-events="none">
-        <circle cx={x + 30} cy={y - 30} r="20" fill={n.color} stroke="#fff" stroke-width="3" />
-        <text x={x + 30} y={y - 22} class="num">{n.n}</text>
+        <rect x={Math.min(x + 30, 798 - half) - half} y={y - 50} width={half * 2} height="40" rx="20" fill={n.color} stroke="#fff" stroke-width="3" />
+        <text x={Math.min(x + 30, 798 - half)} y={y - 22} class="num">{n.n}</text>
       </g>
     {/each}
     {#if badge}

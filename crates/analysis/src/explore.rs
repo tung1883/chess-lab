@@ -81,7 +81,9 @@ pub fn explore<S: AsRef<str>>(store: &Store, pos: &Chess, sans: &[S], filter: &F
     let plans = (stats.hits.len() >= MIN_FOR_PLANS).then(|| plans::mine(pos, &samples(store, pos, &stats.hits, SAMPLE)));
     let [w, d, b, _] = stats.results;
     Explored {
-        name: crate::eco::name(sans).unwrap_or_else(|| "Unnamed position".into()),
+        name: crate::eco::name(sans).unwrap_or_else(|| {
+            if *pos == Chess::default() { "Starting position" } else { "Unnamed position" }.into()
+        }),
         games: stats.games,
         results: [w, d, b],
         moves,

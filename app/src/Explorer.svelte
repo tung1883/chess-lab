@@ -63,7 +63,27 @@
       };
     return { nums: [], arrows: moves.slice(0, 3).map((m, i) => ({ path: [m.from, m.to], color: W, width: [20, 14, 9][i], op: [0.85, 0.65, 0.5][i] })) };
   });
-  const sideDrawn = (side) => steps(data?.plans?.[side][picked?.startsWith(side) ? +picked.slice(5) : 0], side === "white" ? W : B);
+  /** A side's board: its picked plan with step numbers, else plans A to C marked by letter. */
+  function sideDrawn(side) {
+    const color = side === "white" ? W : B;
+    const list = data?.plans?.[side] ?? [];
+    if (picked?.startsWith(side)) return steps(list[+picked.slice(5)], color);
+    const arrows = [], labels = new Map();
+    list.slice(0, 3).forEach((plan, i) => {
+      plan.steps.forEach((step, n) => {
+        arrows.push({ path: [step.from, step.to], color, width: [18, 13, 9][i], op: [0.9, 0.7, 0.55][i] });
+        const label = "ABC"[i] + (plan.steps.length > 1 ? n + 1 : "");
+        // plans often share a move, so one badge can carry several letters
+        labels.set(step.to, [...(labels.get(step.to) ?? []), label]);
+      });
+    });
+    return { arrows, nums: [...labels].map(([sq, all]) => ({ sq, n: all.join(" "), color })) };
+  }
+  const caption = $derived.by(() => {
+    if (sel) return "Arrows: the plan you picked, numbered in order, over the next 12 moves.";
+    if (view === "two") return "Arrows: each side's plans A to C, played at any point in the next 12 moves.";
+    return "Arrows: the next move. Thicker means played more often.";
+  });
 
   const note = $derived.by(() => {
     if (!data?.moves.length) return "";
@@ -137,6 +157,7 @@
 {#if error}<div class="panel error">{error}</div>{/if}
 
 {#if view === "two"}
+  <div class="small">{caption}</div>
   <div class="two">
     {#each ["white", "black"] as side}
       <div class="column">
@@ -162,6 +183,7 @@
         <button class:on={flip} onclick={() => (flip = !flip)}>Flip</button>
         <span class="big">{evalText}</span>
       </div>
+      <div class="small">{caption}</div>
     </div>
     <div class="side">
       {@render header()}

@@ -4,6 +4,7 @@ mod games;
 
 use analysis::cache::Cache;
 use analysis::explore::{self, Explored};
+use analysis::structure::Structures;
 use analysis::{leaks, pgn, review};
 use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -154,6 +155,16 @@ fn explore_position(state: State<AppState>, fen: Option<String>, sans: Vec<Strin
 }
 
 #[tauri::command(async)]
+fn structures(state: State<AppState>, fen: Option<String>, sans: Vec<String>, min_elo: u16) -> Reply<Structures> {
+    reply((|| {
+        let (pos, view) = walk(fen.as_deref(), &sans)?;
+        // a set-up position has no known move number, so count it from its FEN
+        let played = if fen.is_none() { view.line.len() } else { (pos.fullmoves().get() as usize - 1) * 2 + usize::from(pos.turn().is_black()) + view.line.len() };
+        Ok(explore::structures(&*state.store()?, &pos, played, &Filter { min_elo, ..Default::default() }))
+    })())
+}
+
+#[tauri::command(async)]
 fn evaluate(state: State<AppState>, fen: String) -> Reply<String> {
     reply((|| {
         let (pos, _) = walk(Some(&fen), &[])?;
@@ -293,6 +304,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             position,
             explore_position,
+            structures,
             evaluate,
             list_pgn,
             review_game,

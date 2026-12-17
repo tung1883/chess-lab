@@ -1,6 +1,7 @@
 //! Everything about one position: name, results, next moves and both sides' plans.
 
 use crate::plans::{self, Plans, Sample};
+use crate::structure::{self, Structures};
 use anyhow::{anyhow, Result};
 use serde::Serialize;
 use shakmaty::san::{San, SanPlus};
@@ -44,6 +45,9 @@ pub fn play<S: AsRef<str>>(sans: &[S]) -> Result<Chess> {
     Ok(pos)
 }
 
+/// Games grouped by pawn structure.
+pub const STRUCTURE_SAMPLE: usize = 20_000;
+
 /// The next moves of an evenly spaced subset of the games.
 pub fn samples(store: &Store, pos: &Chess, hits: &[Hit], limit: usize) -> Vec<Sample> {
     // unfinished games say nothing about results, so they are left out
@@ -63,6 +67,11 @@ pub fn samples(store: &Store, pos: &Chess, hits: &[Hit], limit: usize) -> Vec<Sa
             Sample { moves, result: store.record(hit.game).result }
         })
         .collect()
+}
+
+pub fn structures(store: &Store, pos: &Chess, start_ply: usize, filter: &Filter) -> Structures {
+    let stats = store.query(pos, filter);
+    structure::group(pos, start_ply, &samples(store, pos, &stats.hits, STRUCTURE_SAMPLE))
 }
 
 /// `sans` is how the position was reached, used only for its name.

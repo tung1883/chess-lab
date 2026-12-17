@@ -6,7 +6,7 @@ Explorer, plans, game review and leak finder over ChessBase databases.
     cd app && npx tauri build             # installer in target/release/bundle/nsis
     cd app && npx tauri dev               # while developing
 
-Explorer and plans, position search, game review, leak finder. It reads the index built by
+Explorer with plans and pawn-structure groups, position search, game review, leak finder. It reads the index built by
 `lab index` or by the Settings screen. `tools/drive.mjs` runs an end-to-end check of the app.
 
 ## Tools
@@ -14,6 +14,9 @@ Explorer and plans, position search, game review, leak finder. It reads the inde
     lab index   <base.cbh> <folder>       # game store and position index
     lab query   <folder> --moves "e4 c5"  # results and next moves
     lab plans   <folder> --moves "e4 c5"  # both sides' plans, as JSON
+    lab structures <folder> --moves "d4"  # games grouped by pawn structure
+
+`tools/stability.py` compares structure groups across three disjoint sets of games.
     lab verify  <base.cbh> <export.db>    # decoder vs a cbh2pgn SQLite export
 
 ## Status

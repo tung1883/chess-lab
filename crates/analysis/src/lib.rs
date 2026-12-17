@@ -7,3 +7,4 @@ pub mod leaks;
 pub mod pgn;
 pub mod plans;
 pub mod review;
+pub mod structure;

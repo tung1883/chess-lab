@@ -61,6 +61,19 @@ enum Command {
         #[arg(long)]
         dump_sample: Option<PathBuf>,
     },
+    /// Pawn-structure groups at a position, as JSON.
+    Structures {
+        index: PathBuf,
+        #[arg(long, default_value = "")]
+        moves: String,
+        /// Use the i-th of n disjoint parts of the games, to test stability.
+        #[arg(long, default_value_t = 0)]
+        part: usize,
+        #[arg(long, default_value_t = 1)]
+        parts: usize,
+        #[arg(long, default_value_t = analysis::explore::STRUCTURE_SAMPLE)]
+        sample: usize,
+    },
     /// Check the index against a brute-force replay.
     Check {
         index: PathBuf,
@@ -93,6 +106,7 @@ fn main() -> Result<()> {
             index::query(&dir, fen.as_deref(), moves.as_deref(), store::Filter { min_elo, player, ..Default::default() })
         }
         Command::Plans { index: dir, moves, min_elo, dump_sample } => plans::plans(&dir, &moves, min_elo, dump_sample.as_deref()),
+        Command::Structures { index: dir, moves, part, parts, sample } => plans::structures(&dir, &moves, part, parts, sample),
         Command::Check { index: dir, cbh, records, samples } => index::check(&dir, &cbh, records, samples),
         Command::CheckAnnotations { cbh } => annotations::check(&cbh),
         Command::Dump { cbh, from, step, count } => convert::dump(&cbh, from, step, count),

@@ -14,6 +14,35 @@
   let error = $state("");
   let busy = $state(false);
   let ticket = 0;
+  let groups = $state(null);
+  let chosen = $state(0);
+  let shownSides = $state("both");
+  let groupTicket = 0;
+  /** Structures are read at move 12, so they only mean something before move 10. */
+  const early = $derived(pos.line.length <= 19);
+
+  async function loadGroups(sans, fen, minElo) {
+    const mine = ++groupTicket;
+    groups = null;
+    chosen = 0;
+    try {
+      const found = await invoke("structures", { fen, sans, minElo });
+      if (mine === groupTicket) groups = found;
+    } catch (e) {
+      if (mine === groupTicket) error = String(e);
+    }
+  }
+  // only asked for while the view is open: it reads more games than the rest
+  $effect(() => {
+    if (view === "structures") loadGroups($state.snapshot(line), startFen, elo);
+  });
+  const group = $derived(groups?.groups[chosen]);
+  const groupArrows = $derived(
+    !group ? [] : [["white", W], ["black", B]]
+      .filter(([side]) => shownSides === "both" || shownSides === side)
+      .flatMap(([side, color]) => group[side].map((r) => ({ path: [r.from, r.to], color, width: 7 + r.pct / 10, op: 0.8 }))),
+  );
+  const listed = (routes) => routes.map((r) => `${r.text} ${r.pct}%`).join(", ") || "no piece moves this often";
 
   async function load(sans, fen, minElo) {
     const mine = ++ticket;
@@ -151,7 +180,7 @@
 
 <div class="row between">
   <div class="row">
-    {#each [["board", "Board"], ["two", "Two sides"], ["road", "Most-travelled road"]] as [v, t]}
+    {#each [["board", "Board"], ["two", "Two sides"], ["structures", "Structures"], ["road", "Most-travelled road"]] as [v, t]}
       <button class:on={view === v} onclick={() => { view = v; picked = null; }}>{t}</button>
     {/each}
   </div>
@@ -162,7 +191,51 @@
 
 {#if error}<div class="panel error">{error}</div>{/if}
 
-{#if view === "two"}
+{#if view === "structures"}
+  <div class="main">
+    <div class="left">
+      <Board fen={pos.fen} {flip} highlight={pos.last ?? []} legal={pos.legal} onmove={play} arrows={groupArrows} />
+      <div class="row">
+        <button onclick={back}>◀ Back</button>
+        <button onclick={reset}>Start</button>
+        <button class:on={flip} onclick={() => (flip = !flip)}>Flip</button>
+        {#each [["both", "Both sides"], ["white", "White"], ["black", "Black"]] as [v, t]}
+          <button class:on={shownSides === v} onclick={() => (shownSides = v)}>{t}</button>
+        {/each}
+      </div>
+      <div class="small">Arrows: where pieces and pawns usually are by move 12 in the chosen structure. Thicker means more of its games.</div>
+    </div>
+    <div class="side">
+      {@render header()}
+      {#if pos.line.length === 0 && !startFen}
+        <div class="panel">From the start position the games are too mixed to group. Play a first move or two.</div>
+      {:else if !early}
+        <div class="panel">Structures are grouped in the first 10 moves. Further on, use the plans in Board view.</div>
+      {:else if !groups}
+        <div class="panel small">Grouping games…</div>
+      {:else if !groups.groups.length}
+        <div class="panel">Too few games reach this position to group them.</div>
+      {:else}
+        <div class="panel">
+          <b>Pawn structure at move 12</b>
+          {#each groups.groups as g, i}
+            <button class="plan" class:sel={i === chosen} onclick={() => (chosen = i)}>
+              <span>{g.name}<small>White scores {g.white_score}% ± {g.margin} · {g.games.toLocaleString()} games sampled</small></span>
+              <b>{g.pct}%</b>
+            </button>
+          {/each}
+          <div class="small">{groups.other_pct}% of {groups.games.toLocaleString()} sampled games are in smaller structures.</div>
+        </div>
+        {#if group}
+          <div class="panel">
+            <b style="color:{W}">White usually gets to</b><div>{listed(group.white)}</div>
+            <b style="color:#6fb0f0">Black usually gets to</b><div>{listed(group.black)}</div>
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </div>
+{:else if view === "two"}
   <div class="small">{caption}</div>
   <div class="two">
     {#each ["white", "black"] as side}

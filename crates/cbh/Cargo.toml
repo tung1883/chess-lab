@@ -1,0 +1,11 @@
+[package]
+name = "cbh"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Reader for ChessBase .cbh/.cbg databases"
+
+[dependencies]
+shakmaty.workspace = true
+anyhow.workspace = true
+memmap2.workspace = true

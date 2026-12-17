@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/cbh", "crates/cli"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+shakmaty = "0.30"
+anyhow = "1"
+rayon = "1"
+memmap2 = "0.9"
+
+[profile.release]
+lto = "thin"

@@ -1,0 +1,2 @@
+The record layouts and the move-encoding tables are ported from cbh2pgn
+(https://github.com/asdfjkl/cbh2pgn), Copyright (c) 2022 Dominik Klein, MIT License.

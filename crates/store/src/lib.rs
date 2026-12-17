@@ -1,0 +1,20 @@
+//! Compact game store with an index from position (Zobrist hash) to the games that reach it.
+
+mod build;
+mod format;
+mod query;
+
+pub use build::{build, BuildReport};
+pub use format::{unpack, Record};
+pub use query::{Filter, Hit, MoveStat, Stats, Store};
+
+use shakmaty::zobrist::Zobrist64;
+use shakmaty::{Chess, EnPassantMode, Position};
+
+/// Positions are indexed up to this many half-moves into a game.
+pub const DEFAULT_MAX_PLY: u8 = 60;
+
+pub fn position_hash(pos: &Chess) -> u64 {
+    let z: Zobrist64 = pos.zobrist_hash(EnPassantMode::Legal);
+    u64::from(z)
+}

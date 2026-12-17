@@ -335,6 +335,8 @@ dependencies = [
  "rayon",
  "rusqlite",
  "sha2",
+ "shakmaty",
+ "store",
 ]
 
 [[package]]
@@ -524,6 +526,17 @@ name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+
+[[package]]
+name = "store"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cbh",
+ "memmap2",
+ "rayon",
+ "shakmaty",
+]
 
 [[package]]
 name = "strsim"

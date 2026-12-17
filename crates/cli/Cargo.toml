@@ -6,6 +6,8 @@ license.workspace = true
 
 [dependencies]
 cbh = { path = "../cbh" }
+store = { path = "../store" }
+shakmaty.workspace = true
 anyhow.workspace = true
 rayon.workspace = true
 clap = { version = "4", features = ["derive"] }

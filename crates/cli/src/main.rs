@@ -1,4 +1,5 @@
 mod convert;
+mod index;
 mod verify;
 
 use anyhow::Result;
@@ -24,6 +25,37 @@ enum Command {
     },
     /// Check every decoded main line against a cbh2pgn SQLite export.
     Verify { cbh: PathBuf, sqlite: PathBuf },
+    /// Build the game store and position index.
+    Index {
+        cbh: PathBuf,
+        out: PathBuf,
+        #[arg(long, default_value_t = store::DEFAULT_MAX_PLY)]
+        max_ply: u8,
+        #[arg(long)]
+        limit: Option<usize>,
+    },
+    /// Games and next moves at a position.
+    Query {
+        index: PathBuf,
+        #[arg(long)]
+        fen: Option<String>,
+        /// SAN moves from the start, e.g. "e4 c5 Nf3".
+        #[arg(long)]
+        moves: Option<String>,
+        #[arg(long, default_value_t = 0)]
+        min_elo: u16,
+        #[arg(long)]
+        player: Option<String>,
+    },
+    /// Check the index against a brute-force replay.
+    Check {
+        index: PathBuf,
+        cbh: PathBuf,
+        #[arg(long, default_value_t = 100_000)]
+        records: usize,
+        #[arg(long, default_value_t = 2000)]
+        samples: usize,
+    },
     /// Print "record<TAB>movetext with variations", for differential tests.
     Dump {
         cbh: PathBuf,
@@ -40,6 +72,11 @@ fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Convert { cbh, pgn, limit } => convert::convert(&cbh, &pgn, limit),
         Command::Verify { cbh, sqlite } => verify::verify(&cbh, &sqlite),
+        Command::Index { cbh, out, max_ply, limit } => index::index(&cbh, &out, max_ply, limit),
+        Command::Query { index: dir, fen, moves, min_elo, player } => {
+            index::query(&dir, fen.as_deref(), moves.as_deref(), store::Filter { min_elo, player, ..Default::default() })
+        }
+        Command::Check { index: dir, cbh, records, samples } => index::check(&dir, &cbh, records, samples),
         Command::Dump { cbh, from, step, count } => convert::dump(&cbh, from, step, count),
     }
 }

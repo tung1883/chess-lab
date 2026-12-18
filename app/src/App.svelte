@@ -1,41 +1,52 @@
 <script>
+  import Logo from "./Logo.svelte";
   import Explorer from "./Explorer.svelte";
-  import Search from "./Search.svelte";
+  import MyGames from "./MyGames.svelte";
   import Review from "./Review.svelte";
-  import Leaks from "./Leaks.svelte";
+  import Train from "./Train.svelte";
   import Settings from "./Settings.svelte";
+  import SettingsDialog from "./SettingsDialog.svelte";
   import { invoke } from "./lib.js";
+  import { ICONS } from "./icons.js";
+  import { ui, nav } from "./store.svelte.js";
 
-  let tab = $state("explorer");
   let status = $state(null);
-  let line = $state([]);
-  let startFen = $state(null);
-  let reviewText = $state("");
-
-  const check = () => invoke("status").then((s) => {
-    status = s;
-    if (s.games === null) tab = "settings";
-  });
+  const check = () =>
+    invoke("status").then((s) => {
+      status = s;
+      if (s.games === null) nav.tab = "settings";
+    });
   check();
-  function explore(fen, sans) {
-    startFen = fen;
-    line = sans;
-    tab = "explorer";
+
+  const NAV = [["explorer", "Explorer"], ["games", "My games"], ["review", "Review"], ["train", "Train"], ["settings", "Settings"]];
+  function key(e) {
+    if (e.key === "[" && !e.target.matches("input,textarea") && !e.ctrlKey && !e.altKey && !e.metaKey) ui.mini = !ui.mini;
   }
-  function review(text) {
-    reviewText = text;
-    tab = "review";
-  }
-  const TABS = [["explorer", "Explorer"], ["search", "Position search"], ["review", "Game review"], ["leaks", "My leaks"], ["settings", "Settings"]];
 </script>
 
-<header>
-  <h1>Chess lab</h1>
-  <nav class="row">{#each TABS as [v, t]}<button class:on={tab === v} onclick={() => (tab = v)}>{t}</button>{/each}</nav>
-</header>
-<!-- screens stay mounted so their results survive a change of tab -->
-<main hidden={tab !== "explorer"}>{#if status?.games != null}<Explorer bind:line bind:startFen active={tab === "explorer"} />{/if}</main>
-<main hidden={tab !== "search"}><Search onexplore={explore} onreview={review} /></main>
-<main hidden={tab !== "review"}><Review bind:text={reviewText} active={tab === "review"} /></main>
-<main hidden={tab !== "leaks"}><Leaks onexplore={explore} /></main>
-<main hidden={tab !== "settings"}><Settings {status} onchange={check} /></main>
+<svelte:window onkeydown={key} />
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell" class:mini={ui.mini}>
+  <nav class="side" aria-label="Main">
+    <div class="sidehead">
+      <div class="brand"><Logo size={40} /><span>Chess Lab</span></div>
+      <button class="collapse" aria-expanded={!ui.mini} title="{ui.mini ? 'Expand' : 'Collapse'} sidebar ( [ )" onclick={() => (ui.mini = !ui.mini)}>
+        <span class="ic" aria-hidden="true">{ui.mini ? "»" : "«"}</span><span class="lbl">{ui.mini ? "Expand sidebar" : "Collapse sidebar"}</span>
+      </button>
+    </div>
+    {#each NAV as [v, t]}
+      <button class="navbtn" title={t} aria-current={nav.tab === v ? "page" : undefined} onclick={() => (nav.tab = v)}>
+        <span class="ic" aria-hidden="true">{@html ICONS[v]}</span><span class="lbl">{t}</span>
+      </button>
+    {/each}
+  </nav>
+  <main class="work" id="main" tabindex="-1">
+    <!-- screens stay mounted so their results survive a change of screen -->
+    <section hidden={nav.tab !== "explorer"}>{#if status?.games != null}<Explorer active={nav.tab === "explorer"} />{/if}</section>
+    <section hidden={nav.tab !== "games"}><MyGames active={nav.tab === "games"} /></section>
+    <section hidden={nav.tab !== "review"}><Review active={nav.tab === "review"} /></section>
+    <section hidden={nav.tab !== "train"}><Train active={nav.tab === "train"} /></section>
+    <section hidden={nav.tab !== "settings"}><Settings {status} onchange={check} /></section>
+  </main>
+  {#if nav.settings}<SettingsDialog onclose={() => (nav.settings = false)} />{/if}
+</div>

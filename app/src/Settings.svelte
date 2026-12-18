@@ -1,5 +1,6 @@
 <script>
   import { invoke, listen } from "./lib.js";
+  import { sb } from "./sb.js";
 
   let { status, onchange } = $props();
   let settings = $state({ database: "", index: "" });
@@ -8,7 +9,7 @@
 
   invoke("get_settings").then((s) => (settings = s));
   $effect(() => {
-    const stop = listen("progress", ({ payload: [stage, done, total] }) => busy && (busy = `${stage} ${done.toLocaleString()}/${total.toLocaleString()}`));
+    const stop = listen("progress", ({ payload: [stage, done, total] }) => busy && stage !== "Mining puzzles" && stage !== "Downloading" && (busy = `${stage} ${done.toLocaleString()}/${total.toLocaleString()}`));
     return () => stop.then((f) => f());
   });
 
@@ -45,21 +46,28 @@
   }
 </script>
 
-<div class="panel">
-  <label class="wide">ChessBase database (.cbh)<input bind:value={settings.database} /></label>
-  <label class="wide">Index folder (about 9 GB for Mega 2024)<input bind:value={settings.index} /></label>
-  <div class="row">
-    <button onclick={save} disabled={!!busy}>Save</button>
-    <button class="on" onclick={build} disabled={!!busy}>{busy || "Build index"}</button>
-    <span>{message}</span>
+<div class="head"><h1>Settings<small>Where your database lives, and the engine</small></h1></div>
+<div class="pad" use:sb>
+  <div class="stack" style="max-width:760px">
+    <div class="panel stack">
+      <h2>Database</h2>
+      <div class="field"><label for="db-path">ChessBase database (.cbh)</label><input id="db-path" class="inp" bind:value={settings.database} /></div>
+      <div class="field"><label for="ix-path">Index folder (about 9 GB for Mega 2024)</label><input id="ix-path" class="inp" bind:value={settings.index} /></div>
+      <div class="hx">
+        <button class="btn" onclick={save} disabled={!!busy}>Save</button>
+        <button class="btn pri" onclick={build} disabled={!!busy}>{busy || "Build index"}</button>
+        <span>{message}</span>
+      </div>
+      <span class="small">An interrupted build continues where it stopped.</span>
+    </div>
+    <div class="panel stack">
+      <h2>Status</h2>
+      <div>Indexed games: <b>{status?.games?.toLocaleString() ?? "none"}</b></div>
+      {#if status?.problem}<div class="error">{status.problem}</div>{/if}
+      <div>Stockfish: <b>{status?.engine ?? "not found"}</b></div>
+      {#if status && !status.engine}
+        <div class="hx"><button class="btn pri" onclick={download} disabled={!!busy}>{busy || "Download Stockfish"}</button><span class="small">From the official releases on GitHub.</span></div>
+      {/if}
+    </div>
   </div>
-  <div class="small">An interrupted build continues where it stopped.</div>
-</div>
-<div class="panel">
-  <div>Indexed games: {status?.games?.toLocaleString() ?? "none"}</div>
-  {#if status?.problem}<div class="error">{status.problem}</div>{/if}
-  <div>Stockfish: {status?.engine ?? "not found"}</div>
-  {#if status && !status.engine}
-    <div class="row"><button class="on" onclick={download} disabled={!!busy}>{busy || "Download Stockfish"}</button><span class="small">From the official releases on GitHub.</span></div>
-  {/if}
 </div>

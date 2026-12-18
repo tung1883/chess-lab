@@ -45,6 +45,8 @@ fn decode(text: &str) -> Vec<Analysis> {
 impl Cache {
     pub fn open(path: &Path) -> Result<Cache> {
         let c = Connection::open(path)?;
+        // many small writes: WAL and relaxed syncing keep each commit cheap
+        let _ = c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
         c.execute_batch("CREATE TABLE IF NOT EXISTS eval (pos TEXT, depth INTEGER, lines INTEGER, result TEXT, PRIMARY KEY (pos, depth, lines))")?;
         Ok(Cache(c))
     }
@@ -62,20 +64,24 @@ impl Cache {
         progress: &(dyn Fn(usize, usize) + Sync),
     ) -> Result<Vec<Vec<Analysis>>> {
         let mut out: Vec<Option<Vec<Analysis>>> = Vec::with_capacity(positions.len());
-        let mut select = self.0.prepare("SELECT result FROM eval WHERE pos=?1 AND depth=?2 AND lines=?3")?;
+        // a deeper or wider result answers a shallower question too
+        let mut select = self.0.prepare("SELECT result FROM eval WHERE pos=?1 AND depth>=?2 AND lines>=?3 ORDER BY depth, lines LIMIT 1")?;
         for p in positions {
             let hit: Option<String> = select.query_row((key(p), depth, lines), |r| r.get(0)).optional()?;
-            out.push(hit.map(|t| decode(&t)));
+            out.push(hit.map(|t| decode(&t).into_iter().take(lines as usize).collect()));
         }
         let missing: Vec<usize> = (0..positions.len()).filter(|&i| out[i].is_none()).collect();
         let todo: Vec<Chess> = missing.iter().map(|&i| positions[i].clone()).collect();
         let total = todo.len();
         if total > 0 {
             let fresh = engine::analyze_all(engine_path, &todo, depth, lines, workers, &|n| progress(n, total))?;
+            // one transaction: a commit per row costs milliseconds each
+            let tx = self.0.unchecked_transaction()?;
             for (&i, result) in missing.iter().zip(fresh) {
-                self.0.execute("INSERT OR REPLACE INTO eval VALUES (?1,?2,?3,?4)", (key(&positions[i]), depth, lines, encode(&result)))?;
+                tx.execute("INSERT OR REPLACE INTO eval VALUES (?1,?2,?3,?4)", (key(&positions[i]), depth, lines, encode(&result)))?;
                 out[i] = Some(result);
             }
+            tx.commit()?;
         }
         Ok(out.into_iter().map(Option::unwrap_or_default).collect())
     }

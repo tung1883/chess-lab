@@ -94,3 +94,18 @@ mod tests {
         assert_eq!(games[1].moves.len(), 1);
     }
 }
+
+#[cfg(test)]
+mod speed {
+    /// Timing by hand: `PGN=path cargo test --release parse_speed -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn parse_speed() {
+        let text = std::fs::read_to_string(std::env::var("PGN").unwrap()).unwrap();
+        let t = std::time::Instant::now();
+        let games = super::parse(&text);
+        let secs = t.elapsed().as_secs_f64();
+        let plies: usize = games.iter().map(|g| g.moves.len()).sum();
+        println!("{} games, {plies} plies, {:.2}s, {:.0} games/s, {:.1} MB/s", games.len(), secs, games.len() as f64 / secs, text.len() as f64 / 1e6 / secs);
+    }
+}

@@ -2,6 +2,7 @@ mod annotations;
 mod convert;
 mod index;
 mod plans;
+mod puzzles;
 mod verify;
 
 use anyhow::Result;
@@ -83,6 +84,51 @@ enum Command {
         #[arg(long, default_value_t = 2000)]
         samples: usize,
     },
+    /// Mine tactics puzzles from an index (random games in an Elo range) or from a PGN file.
+    Puzzles {
+        /// Index folder to sample games from.
+        #[arg(long, conflicts_with = "pgn")]
+        index: Option<PathBuf>,
+        /// Or a PGN file, e.g. your own games.
+        #[arg(long)]
+        pgn: Option<PathBuf>,
+        /// SQLite file the puzzles are saved to.
+        #[arg(long, default_value = "puzzles.db")]
+        out: PathBuf,
+        /// Stop after this many puzzles.
+        #[arg(long, default_value_t = 100)]
+        count: usize,
+        /// fast (depths 5, 8, 12) or thorough (depths 5, 10, 14).
+        #[arg(long, default_value = "fast")]
+        mode: String,
+        #[arg(long, default_value_t = 2200)]
+        min_elo: u16,
+        #[arg(long, default_value_t = 3000)]
+        max_elo: u16,
+        /// How many random games to draw from the index.
+        #[arg(long, default_value_t = 200_000)]
+        games: usize,
+        /// Engines at once; default is half the logical cores.
+        #[arg(long)]
+        workers: Option<usize>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Stockfish path; default is to look for it.
+        #[arg(long)]
+        engine: Option<PathBuf>,
+        /// Override the mode's search depths and thresholds (for tuning).
+        #[arg(long)]
+        gate_depth: Option<u32>,
+        #[arg(long)]
+        gate_gap: Option<f64>,
+        /// 0 removes the middle stage.
+        #[arg(long)]
+        mid_depth: Option<u32>,
+        #[arg(long)]
+        final_depth: Option<u32>,
+        #[arg(long)]
+        margin: Option<f64>,
+    },
     /// Check how annotations line up with the moves they belong to.
     CheckAnnotations { cbh: PathBuf },
     /// Print "record<TAB>movetext with variations", for differential tests.
@@ -108,6 +154,9 @@ fn main() -> Result<()> {
         Command::Plans { index: dir, moves, min_elo, dump_sample } => plans::plans(&dir, &moves, min_elo, dump_sample.as_deref()),
         Command::Structures { index: dir, moves, part, parts, sample } => plans::structures(&dir, &moves, part, parts, sample),
         Command::Check { index: dir, cbh, records, samples } => index::check(&dir, &cbh, records, samples),
+        Command::Puzzles { index, pgn, out, count, mode, min_elo, max_elo, games, workers, seed, engine, gate_depth, gate_gap, mid_depth, final_depth, margin } => {
+            puzzles::run(index.as_deref(), pgn.as_deref(), &out, count, &mode, min_elo, max_elo, games, workers, seed, engine.as_deref(), [gate_depth.map(f64::from), gate_gap, mid_depth.map(f64::from), final_depth.map(f64::from), margin])
+        }
         Command::CheckAnnotations { cbh } => annotations::check(&cbh),
         Command::Dump { cbh, from, step, count } => convert::dump(&cbh, from, step, count),
     }

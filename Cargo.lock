@@ -1807,6 +1807,7 @@ dependencies = [
  "anyhow",
  "cbh",
  "clap",
+ "engine",
  "rayon",
  "rusqlite",
  "serde_json",

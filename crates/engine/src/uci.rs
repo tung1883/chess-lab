@@ -39,6 +39,12 @@ impl Analyzer for Box<dyn Analyzer + Send> {
 pub struct EngineOpts {
     pub threads: u32,
     pub hash_mb: u32,
+    /// Run below normal priority, so long background jobs leave the window responsive.
+    pub low_priority: bool,
+}
+
+impl Default for EngineOpts {
+    fn default() -> Self { EngineOpts { threads: 1, hash_mb: 64, low_priority: false } }
 }
 
 pub struct Engine {
@@ -48,20 +54,23 @@ pub struct Engine {
     last_multipv: u32,
 }
 
-fn command(path: &Path) -> Command {
+fn command(path: &Path, low_priority: bool) -> Command {
     let mut cmd = Command::new(path);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        // CREATE_NO_WINDOW, plus BELOW_NORMAL_PRIORITY_CLASS when asked
+        cmd.creation_flags(0x0800_0000 | if low_priority { 0x0000_4000 } else { 0 });
     }
+    #[cfg(not(windows))]
+    let _ = low_priority;
     cmd
 }
 
 impl Engine {
     pub fn spawn(path: &Path, opts: EngineOpts) -> Result<Engine> {
-        let mut child = command(path)
+        let mut child = command(path, opts.low_priority)
             .spawn()
             .map_err(|e| anyhow!("cannot start engine {}: {e}", path.display()))?;
         let stdin = child.stdin.take().ok_or_else(|| anyhow!("no engine stdin"))?;
@@ -116,7 +125,7 @@ impl Engine {
     /// Engine name from the `id name` response, e.g. "Stockfish 17.1". None if it won't run or
     /// doesn't answer within 10 s (a wedged binary must not hang the caller).
     pub fn id_name(path: &Path) -> Option<String> {
-        let mut child = command(path).spawn().ok()?;
+        let mut child = command(path, false).spawn().ok()?;
         let mut stdin = child.stdin.take()?;
         let stdout = child.stdout.take()?;
         stdin.write_all(b"uci

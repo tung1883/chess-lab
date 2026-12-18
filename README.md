@@ -6,8 +6,18 @@ Explorer, plans, game review and leak finder over ChessBase databases.
     cd app && npx tauri build             # installer in target/release/bundle/nsis
     cd app && npx tauri dev               # while developing
 
-Explorer with plans and pawn-structure groups, position search, game review, leak finder. It reads the index built by
-`lab index` or by the Settings screen. `tools/drive.mjs` runs an end-to-end check of the app.
+Five screens, in a light rounded design with its own controls, keyboard use throughout and a sidebar that collapses (`[`):
+
+- **Explorer**: the move record with arrow-key stepping, an engine bar, and next moves, plans, pawn structures and a
+  games search for the position. The phase (opening, middlegame, endgame) is detected from the pieces left.
+- **My games**: download your games from chess.com or Lichess (all of them), or load a PGN. Statistics, the games list and the
+  leak finder.
+- **Review**: a game analysed move by move with accuracy, an evaluation graph and move marks.
+- **Train**: tactics puzzles mined from the database or your games, solved on the board with mouse or keyboard.
+- **Settings**: the database and index, plus board and piece designs from `app/public/chess_theme`.
+
+It reads the index built by `lab index` or by the Settings screen. `tools/drive_app.mjs` runs an end-to-end check of the app
+(start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`).
 
 ## Tools
     lab convert <base.cbh> <out.pgn>      # variations, comments, symbols and arrows
@@ -15,6 +25,11 @@ Explorer with plans and pawn-structure groups, position search, game review, lea
     lab query   <folder> --moves "e4 c5"  # results and next moves
     lab plans   <folder> --moves "e4 c5"  # both sides' plans, as JSON
     lab structures <folder> --moves "d4"  # games grouped by pawn structure
+
+    lab puzzles --index <folder> --count 500 --mode fast   # mine tactics puzzles into puzzles.db
+
+The Train screen's Generate button runs the same miner (about 15 puzzles a second on six cores); it can also
+mine the games loaded in My games.
 
 `tools/stability.py` compares structure groups across three disjoint sets of games.
     lab verify  <base.cbh> <export.db>    # decoder vs a cbh2pgn SQLite export

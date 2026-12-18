@@ -50,7 +50,7 @@ pub fn analyze_all(
         let handles: Vec<_> = (0..workers.clamp(1, positions.len().max(1)))
             .map(|_| {
                 scope.spawn(|| -> Result<()> {
-                    let mut engine = Engine::spawn(path, EngineOpts { threads: 1, hash_mb: 64 })?;
+                    let mut engine = Engine::spawn(path, EngineOpts::default())?;
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(pos) = positions.get(i) else { return Ok(()) };

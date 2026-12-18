@@ -8,6 +8,7 @@ license.workspace = true
 cbh = { path = "../cbh" }
 store = { path = "../store" }
 analysis = { path = "../analysis" }
+engine = { path = "../engine" }
 serde_json.workspace = true
 shakmaty.workspace = true
 anyhow.workspace = true

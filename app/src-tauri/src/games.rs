@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use shakmaty::san::SanPlus;
 use shakmaty::Position;
 use store::{Filter, Hit, Store};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 const PAGE: usize = 50;
 
@@ -150,25 +150,62 @@ pub fn matches(game: &PgnGame, speed: &str, since: &str) -> bool {
     }
 }
 
+/// Upper bound on one response, so a runaway answer cannot fill the memory. A busy Lichess account is a few hundred MB.
+const LIMIT: u64 = 2 << 30;
+
+/// One GET. A 429 means the site asked us to slow down, so wait and try again a few times.
+fn get(url: &str) -> Result<ureq::Response> {
+    let mut wait = 5;
+    for attempt in 0..4 {
+        match ureq::get(url).set("User-Agent", "chess-lab").call() {
+            Ok(r) => return Ok(r),
+            Err(ureq::Error::Status(429, _)) if attempt < 3 => {
+                std::thread::sleep(std::time::Duration::from_secs(wait));
+                wait *= 3;
+            }
+            Err(ureq::Error::Status(404, _)) => return Err(anyhow!("that user was not found")),
+            Err(ureq::Error::Status(429, _)) => return Err(anyhow!("the site is asking us to slow down, try again in a few minutes")),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    unreachable!()
+}
+
 fn fetch(url: &str) -> Result<String> {
-    let response = ureq::get(url).set("User-Agent", "chess-lab").call()?;
     let mut text = String::new();
-    std::io::Read::read_to_string(&mut std::io::Read::take(response.into_reader(), 200 << 20), &mut text)?;
+    std::io::Read::read_to_string(&mut std::io::Read::take(get(url)?.into_reader(), LIMIT), &mut text)?;
     Ok(text)
 }
 
-fn download(site: &str, user: &str) -> Result<String> {
+/// Every game of a user, however many. `progress(done, total)`: months fetched of all months for
+/// chess.com; games received so far (total 0) for Lichess, which streams everything in one answer.
+fn download(site: &str, user: &str, progress: &dyn Fn(usize, usize)) -> Result<String> {
     if user.is_empty() || !user.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err(anyhow!("that is not a user name"));
     }
     match site {
-        "lichess" => fetch(&format!("https://lichess.org/api/games/user/{user}?max=1000")),
+        "lichess" => {
+            use std::io::Read;
+            let mut reader = get(&format!("https://lichess.org/api/games/user/{user}?opening=true"))?.into_reader().take(LIMIT);
+            let (mut bytes, mut chunk, mut games) = (Vec::new(), [0u8; 1 << 16], 0);
+            loop {
+                let n = reader.read(&mut chunk)?;
+                if n == 0 {
+                    break;
+                }
+                games += chunk[..n].windows(7).filter(|w| w == b"[Event ").count();
+                bytes.extend_from_slice(&chunk[..n]);
+                progress(games, 0);
+            }
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        }
         "chess.com" => {
             let list: serde_json::Value = serde_json::from_str(&fetch(&format!("https://api.chess.com/pub/player/{user}/games/archives"))?)?;
-            let months: Vec<&str> = list["archives"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default();
+            let months: Vec<&str> = list["archives"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).filter(|u| u.starts_with("https://api.chess.com/")).collect()).unwrap_or_default();
             let mut all = String::new();
-            // the latest six months
-            for url in months.iter().rev().take(6).filter(|u| u.starts_with("https://api.chess.com/")) {
+            // newest month first, one request at a time as chess.com asks
+            for (i, url) in months.iter().rev().enumerate() {
+                progress(i, months.len());
                 let month: serde_json::Value = serde_json::from_str(&fetch(url)?)?;
                 for game in month["games"].as_array().into_iter().flatten() {
                     if let Some(pgn) = game["pgn"].as_str() {
@@ -177,6 +214,7 @@ fn download(site: &str, user: &str) -> Result<String> {
                     }
                 }
             }
+            progress(months.len(), months.len());
             Ok(all)
         }
         _ => Err(anyhow!("unknown site")),
@@ -185,6 +223,33 @@ fn download(site: &str, user: &str) -> Result<String> {
 
 /// Sends the user name to the chosen site; only ever called from the Download button.
 #[tauri::command(async)]
-pub fn download_games(site: String, user: String) -> Reply<String> {
-    reply(download(&site, user.trim()))
+pub fn download_games(app: AppHandle, site: String, user: String) -> Reply<String> {
+    reply(download(&site, user.trim(), &|done, total| {
+        let _ = app.emit("progress", ("Downloading", done, total));
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    /// Network test, run by hand: `cargo test download_all -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn download_all_chesscom() {
+        let seen = std::cell::Cell::new((0, 0));
+        let text = super::download("chess.com", "magnuscarlsen", &|d, t| seen.set((d, t))).unwrap();
+        let games = text.matches("[Event ").count();
+        println!("{games} games, last progress {:?}", seen.get());
+        assert!(games > 100 && seen.get().0 == seen.get().1 && seen.get().1 > 6);
+    }
+
+    /// Same for Lichess, with a small public account (about 226 games when checked).
+    #[test]
+    #[ignore]
+    fn download_all_lichess() {
+        let seen = std::cell::Cell::new((0, 0));
+        let text = super::download("lichess", "neio", &|d, t| seen.set((d, t))).unwrap();
+        let games = text.matches("[Event ").count();
+        println!("{games} games, last progress {:?}", seen.get());
+        assert!(games > 150 && seen.get() == (games, 0));
+    }
 }

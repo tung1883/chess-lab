@@ -1,6 +1,7 @@
 //! Commands the interface calls. Slow ones run off the UI thread (`command(async)`).
 
 mod games;
+mod puzzles;
 
 use analysis::cache::Cache;
 use analysis::explore::{self, Explored};
@@ -14,6 +15,7 @@ use shakmaty::uci::UciMove;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, Position};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use store::{Filter, Store};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -42,6 +44,10 @@ struct AppState {
     store: Mutex<Option<Arc<Store>>>,
     cache: Mutex<Option<Arc<Mutex<Cache>>>>,
     explored: Mutex<HashMap<(String, u16), Arc<Explored>>>,
+    /// PGN text of the games loaded in My leaks, for mining puzzles from them.
+    my_games: Mutex<String>,
+    /// Set while puzzles are being mined; setting the flag stops the job.
+    mining: Mutex<Option<Arc<AtomicBool>>>,
     data: PathBuf,
 }
 
@@ -316,7 +322,14 @@ pub fn run() {
             build_index,
             games::search_games,
             games::game_pgn,
-            games::download_games
+            games::download_games,
+            puzzles::puzzle_next,
+            puzzles::puzzle_counts,
+            puzzles::puzzle_mark,
+            puzzles::puzzle_stop,
+            puzzles::puzzle_mine,
+            puzzles::set_games,
+            puzzles::play_uci
         ])
         .run(tauri::generate_context!())
         .expect("the app failed to start");

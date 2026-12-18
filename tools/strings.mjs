@@ -45,7 +45,7 @@ await until(`document.querySelector('.dlg')`, "setup"); await grab(); await key(
 await js(`[...${main}.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Settings').click()`);
 await until(`document.querySelector('.dlg')`, "settings"); await grab();
 await js(`document.querySelector('.selbtn') && 0`); await key("Escape"); await sleep(300);
-await js(`document.querySelector('.collapse').click()`); await sleep(300); await grab(); await js(`document.querySelector('.collapse').click()`);
+await js(`document.querySelector('.edge').click()`); await sleep(300); await grab(); await js(`document.querySelector('.edge').click()`);
 // select open
 await js(`${main}.querySelector('.selbtn').click()`); await sleep(200); await grab(); await key("Escape");
 // my games

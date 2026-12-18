@@ -17,3 +17,10 @@ export const TOOLS = {
   flip: t24(`<g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v15M8 4L4.5 7.5M8 4l3.5 3.5M16 20V5M16 20l-3.5-3.5M16 20l3.5-3.5"/></g>`),
   edit: t24(`<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/></g>`),
 };
+
+// Flags for the language choice (drawn, since Windows has no flag emoji).
+const flag = (inner, id) => `<svg viewBox="0 0 60 40" width="26" height="17" aria-hidden="true"><clipPath id="${id}"><rect width="60" height="40" rx="4" /></clipPath><g clip-path="url(#${id})">${inner}</g><rect width="60" height="40" rx="4" fill="none" stroke="#0002" stroke-width="2" /></svg>`;
+export const FLAGS = {
+  en: flag(`<rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#C8102E" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#C8102E" stroke-width="7"/>`, "flag-en"),
+  vi: flag(`<rect width="60" height="40" fill="#DA251D"/><polygon fill="#FFFF00" points="30.0,8.5 32.9,17.0 41.9,17.1 34.8,22.5 37.3,31.1 30.0,26.0 22.7,31.1 25.2,22.5 18.1,17.1 27.1,17.0"/>`, "flag-vi"),
+};

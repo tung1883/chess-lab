@@ -2,6 +2,7 @@
   import Dialog from "./ui/Dialog.svelte";
   import Switch from "./ui/Switch.svelte";
   import Seg from "./ui/Seg.svelte";
+  import { FLAGS } from "./icons.js";
   import Stepper from "./ui/Stepper.svelte";
   import { roving } from "./ui/roving.js";
   import { sb } from "./sb.js";
@@ -22,7 +23,7 @@
 
 <Dialog title="Settings" {onclose}>
   <h3 class="sh">Language</h3>
-  <Seg items={[{ value: "en", text: "English" }, { value: "vi", text: "Tiếng Việt" }]} bind:value={ui.lang} label="Language" />
+  <Seg items={[{ value: "en", text: "English", icon: FLAGS.en }, { value: "vi", text: "Tiếng Việt", icon: FLAGS.vi }]} bind:value={ui.lang} label="Language" />
   <h3 class="sh">Board design</h3>
   <div class="themes" role="radiogroup" aria-label="Board design" use:sb={{ inset: 10 }}>
     {#each ["default", ...BOARDS] as id}

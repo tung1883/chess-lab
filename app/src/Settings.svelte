@@ -2,6 +2,7 @@
   import { invoke, listen } from "./lib.js";
   import { sb } from "./sb.js";
   import Seg from "./ui/Seg.svelte";
+  import { FLAGS } from "./icons.js";
   import { ui, nav } from "./store.svelte.js";
 
   let { status, onchange } = $props();
@@ -53,7 +54,7 @@
   <div class="stack" style="max-width:760px">
     <div class="panel stack">
       <h2>Appearance</h2>
-      <div class="field"><span class="lbl">Language</span><Seg items={[{ value: "en", text: "English" }, { value: "vi", text: "Tiếng Việt" }]} bind:value={ui.lang} label="Language" /></div>
+      <div class="field"><span class="lbl">Language</span><Seg items={[{ value: "en", text: "English", icon: FLAGS.en }, { value: "vi", text: "Tiếng Việt", icon: FLAGS.vi }]} bind:value={ui.lang} label="Language" /></div>
       <div><button class="btn sm" onclick={() => (nav.settings = true)}>Board and piece design…</button></div>
     </div>
     <div class="panel stack">

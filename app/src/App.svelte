@@ -33,13 +33,12 @@
 <a class="skip" href="#main">Skip to content</a>
 <TitleBar />
 <div class="shell" class:mini={ui.mini}>
+  <!-- on the sidebar's edge, so the header keeps its room -->
+  <button class="edge" aria-expanded={!ui.mini} aria-label={ui.mini ? "Expand sidebar" : "Collapse sidebar"} title="{ui.mini ? 'Expand' : 'Collapse'} sidebar ( [ )" onclick={() => (ui.mini = !ui.mini)}>
+    <span aria-hidden="true">{ui.mini ? "»" : "«"}</span>
+  </button>
   <nav class="side" aria-label="Main">
-    <div class="sidehead">
-      <div class="brand"><Logo size={40} /><span>Chess Lab</span></div>
-      <button class="collapse" aria-expanded={!ui.mini} title="{ui.mini ? 'Expand' : 'Collapse'} sidebar ( [ )" onclick={() => (ui.mini = !ui.mini)}>
-        <span class="ic" aria-hidden="true">{ui.mini ? "»" : "«"}</span><span class="lbl">{ui.mini ? "Expand sidebar" : "Collapse sidebar"}</span>
-      </button>
-    </div>
+    <div class="sidehead"><div class="brand"><Logo size={40} /><span>Chess Lab</span></div></div>
     {#each NAV as [v, t]}
       <button class="navbtn" title={t} aria-current={nav.tab === v ? "page" : undefined} onclick={() => (nav.tab = v)}>
         <span class="ic" aria-hidden="true">{@html ICONS[v]}</span><span class="lbl">{t}</span>

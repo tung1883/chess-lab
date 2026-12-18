@@ -230,7 +230,7 @@
   <div class="autobox">
     <Switch bind:checked={auto} label="Auto">{#snippet children()} <span class="kbd">A</span>{/snippet}</Switch>
     <Seg items={PHASES} value={phase} onchange={(v) => { auto = false; pinned = v; }} label="Phase" />
-    <div style="width:150px"><Select label="Players rated" bind:value={elo} options={[{ value: 0, text: "any" }, { value: 2000, text: "2000+" }, { value: 2200, text: "2200+" }, { value: 2500, text: "2500+" }]} /></div>
+    <Select chunky label="Players rated" bind:value={elo} options={[{ value: 0, text: "any" }, { value: 2000, text: "2000+" }, { value: 2200, text: "2200+" }, { value: 2500, text: "2500+" }]} />
   </div>
 </div>
 

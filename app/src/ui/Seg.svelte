@@ -15,6 +15,6 @@
 
 <div class="seg" role="radiogroup" aria-label={label}>
   {#each list as o}
-    <button role="radio" aria-checked={value === o.value} tabindex={value === o.value ? 0 : -1} onclick={() => { value = o.value; onchange?.(o.value); }} onkeydown={key}>{o.text}</button>
+    <button role="radio" aria-checked={value === o.value} tabindex={value === o.value ? 0 : -1} onclick={() => { value = o.value; onchange?.(o.value); }} onkeydown={key}>{#if o.icon}<span class="fl" aria-hidden="true">{@html o.icon}</span>{/if}{o.text}</button>
   {/each}
 </div>

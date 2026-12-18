@@ -1,6 +1,7 @@
 <script>
   // A listbox that looks like the rest of the app instead of the system's drop-down.
-  let { options, value = $bindable(), label = "", disabled = false, onchange } = $props();
+  // `chunky` is the compact button form for toolbars: the label sits inside it
+  let { options, value = $bindable(), label = "", disabled = false, chunky = false, onchange } = $props();
   const uid = "sel" + Math.random().toString(36).slice(2, 8);
   const opts = $derived(options.map((o) => (typeof o === "object" ? o : { value: o, text: String(o) })));
   const cur = $derived(opts.find((o) => o.value === value)?.text ?? "");
@@ -29,12 +30,12 @@
 
 <svelte:window onpointerdown={(e) => open && !root?.contains(e.target) && (open = false)} />
 
-<div class="field">
-  {#if label}<span class="lbl" id="{uid}-l">{label}</span>{/if}
-  <div class="sel" bind:this={root}>
-    <button class="selbtn" bind:this={btn} {disabled} aria-haspopup="listbox" aria-expanded={open} aria-labelledby="{label ? uid + '-l ' : ''}{uid}-v"
+<div class={chunky ? "" : "field"}>
+  {#if label && !chunky}<span class="lbl" id="{uid}-l">{label}</span>{/if}
+  <div class="sel" class:chunky bind:this={root}>
+    <button class="selbtn" class:chunky bind:this={btn} {disabled} aria-haspopup="listbox" aria-expanded={open} aria-labelledby="{label ? uid + '-l ' : ''}{uid}-v"
       onclick={() => toggle()} onkeydown={(e) => (e.key === "ArrowDown" || e.key === "ArrowUp") && (e.preventDefault(), toggle(true))}>
-      <span id="{uid}-v">{cur}</span>
+      {#if chunky && label}<span class="lbl2" id="{uid}-l">{label}</span>{/if}<span id="{uid}-v">{cur}</span>
     </button>
     {#if open}
       <ul role="listbox" bind:this={list} aria-label={label || undefined}>

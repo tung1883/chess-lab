@@ -72,7 +72,7 @@ await until(`!document.querySelector('.dlg')`, "closing the dialog with Escape")
 await until(`${main}.querySelector('svg.board image[href*="pieces/neo"]') && ${main}.querySelector('svg.board pattern image[href*="walnut"]')`, "the chosen board and pieces");
 report("board and piece design", "Walnut board and Neo pieces drawn");
 await shot("explorer-themed");
-await js(`document.querySelector('.collapse').click()`);
+await js(`document.querySelector('.edge').click()`);
 await until(`document.querySelector('.shell.mini')`, "the sidebar collapsing");
 await shot("mini");
 await key("[");

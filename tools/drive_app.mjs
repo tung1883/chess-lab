@@ -22,15 +22,15 @@ await until(`${main}.querySelector('.mv[aria-current=step]')?.textContent === 'e
 report("click a next move", "e4 played and recorded");
 await until(`!${main}.innerText.includes('Looking')`, "position loaded");
 await key("ArrowLeft");
-await until(`${main}.querySelector('.mv[aria-current=step]')?.textContent === 'Start'`, "stepping back");
+await until(`!${main}.querySelector('.mv[aria-current=step]')`, "stepping back");
 await key("ArrowRight");
 await until(`${main}.querySelector('.mv[aria-current=step]')?.textContent === 'e4'`, "stepping forward");
-report("arrow keys", "← steps back to Start, → forward to e4");
+report("arrow keys", "← steps back to the start, → forward to e4");
 await key("End"); await key("Home");
-await until(`${main}.querySelector('.mv[aria-current=step]')?.textContent === 'Start'`, "Home");
+await until(`!${main}.querySelector('.mv[aria-current=step]')`, "Home");
 report("Home / End", "work");
 await key("ArrowRight"); await key("ArrowRight");     // e4, then the most common reply
-await until(`${main}.querySelectorAll('.mv').length >= 3`, "a second move");
+await until(`${main}.querySelectorAll('.mv').length >= 2`, "a second move");
 await shot("explorer");
 for (const [tab, wait] of [["Plans", ".plan"], ["Structures", "h3"], ["Games", "#g-player"]]) {
   await js(`[...${main}.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === ${JSON.stringify(tab)}).click()`);
@@ -56,10 +56,9 @@ const fen = "r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 1 7
 await js(`(() => { const i = document.querySelector('#fen-in'); i.value = ${JSON.stringify(fen)}; i.dispatchEvent(new Event('input', {bubbles: true})); })()`);
 await click("Load FEN", "document.querySelector('.dlg')");
 await until(`!document.querySelector('.dlg')`, "the dialog closing");
-await until(`${main}.innerText.includes('Black to move') || ${main}.querySelector('.mv[aria-current=step]')?.textContent === 'Start'`, "the new position");
+await until(`!${main}.querySelector('.mv')`, "the new position (an empty record)");
 await until(`!${main}.innerText.includes('Looking')`, "its statistics");
 report("set up a position", "FEN loaded; " + (await text()).match(/[\d,]+ games/)?.[0]);
-await js(`[...${main}.querySelectorAll('.mv')].find((b) => b.textContent === 'Start')?.click()`);
 
 // ---- settings dialog: board and piece design, sidebar ----
 await js(`[...${main}.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Settings').click()`);
@@ -80,6 +79,20 @@ await key("[");
 await until(`!document.querySelector('.shell.mini')`, "the sidebar expanding with [");
 report("sidebar", "collapses and expands (button and [ key)");
 await js(`localStorage.removeItem('chesslab.ui')`);
+
+// ---- Vietnamese: pick it in the settings dialog, check the screens change and the design names do not ----
+await js(`[...${main}.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Settings').click()`);
+await until(`document.querySelector('.dlg')`, "the settings dialog");
+await js(`[...document.querySelectorAll('.dlg [role=radio]')].find((b) => b.textContent.trim() === 'Tiếng Việt').click()`);
+await sleep(400);
+const vi = await js(`JSON.stringify({ nav: [...document.querySelectorAll('.side .navbtn')].map((b) => b.textContent.trim()), dlg: document.querySelector('.dlg h2').textContent, designs: [...document.querySelectorAll('.dlg [role=radiogroup][aria-label="Kiểu quân cờ"] [role=radio] span:last-child')].map((e) => e.textContent.trim()).slice(0, 5) })`).then(JSON.parse);
+report("vietnamese", `nav ${vi.nav.join(" / ")}; dialog "${vi.dlg}"; piece designs ${vi.designs.join(", ")}`);
+if (vi.nav[0] !== "Khám phá" || vi.designs.includes("Lý thuyết")) throw new Error("the Vietnamese screens are wrong");
+await shot("vietnamese");
+await js(`[...document.querySelectorAll('.dlg [role=radio]')].find((b) => b.textContent.trim() === 'English').click()`);
+await sleep(300);
+await key("Escape");
+report("back to English", await js(`[...document.querySelectorAll('.side .navbtn')].map((b) => b.textContent.trim()).join(" / ")`));
 
 // ---- My games ----
 await nav("My games");

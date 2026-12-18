@@ -236,7 +236,7 @@
 
 {#if error}<div class="panel error" style="margin-bottom:10px">{error}</div>{/if}
 
-<div class="ex" style="--bh: max(300px, min(calc(100vh - 150px), calc(100vw - var(--side) - 560px)))">
+<div class="ex" style="--bh: max(300px, min(calc(100vh - 34px - 150px), calc(100vw - var(--side) - 560px)))">
   <div class="boardcol">
     <div class="boardrow">
       {#if ui.evalbar}<EvalBar white={evalWhite} label={evalText} {flip} words={evalWords} />{/if}
@@ -261,7 +261,6 @@
         </div>
       </div>
       <div class="mlist" role="group" aria-label="Moves" use:sb>
-        <div class="mrow start"><span class="n"></span><button class="mv" aria-current={ply === 0 ? "step" : undefined} onclick={reset}>Start</button></div>
         {#each rows as r}
           <div class="mrow">
             <span class="n">{r.no}.</span>
@@ -326,13 +325,13 @@
           {/if}
         {:else}
           <div class="stack" style="gap:10px">
-            <div class="form" style="grid-template-columns:1fr 1fr">
-              <div class="field"><label for="g-player">Player name contains</label><input id="g-player" class="inp" bind:value={search.player} /></div>
-              <div class="field"><label for="g-elo">Rated at least</label><input id="g-elo" class="inp" inputmode="numeric" placeholder="any" bind:value={search.min_elo} /></div>
-              <div class="field"><label for="g-y1">Years from</label><input id="g-y1" class="inp" inputmode="numeric" placeholder="any" bind:value={search.year_from} /></div>
-              <div class="field"><label for="g-y2">to</label><input id="g-y2" class="inp" inputmode="numeric" placeholder="any" bind:value={search.year_to} /></div>
+            <div class="field"><label for="g-player">Player name contains</label><input id="g-player" class="inp" placeholder="e.g. Carlsen" bind:value={search.player} /></div>
+            <div class="form" style="grid-template-columns:repeat(3, 1fr)">
+              <div class="field"><label for="g-elo">Rated at least</label><input id="g-elo" class="inp" inputmode="numeric" placeholder="e.g. 2400" bind:value={search.min_elo} /></div>
+              <div class="field"><label for="g-y1">From year</label><input id="g-y1" class="inp" inputmode="numeric" placeholder="e.g. 2010" bind:value={search.year_from} /></div>
+              <div class="field"><label for="g-y2">To year</label><input id="g-y2" class="inp" inputmode="numeric" placeholder="e.g. 2024" bind:value={search.year_to} /></div>
             </div>
-            <div class="hx">
+            <div class="form" style="grid-template-columns:1fr auto">
               <Select label="Result" bind:value={search.result} options={[{ value: "", text: "Any result" }, { value: "1-0", text: "1-0" }, { value: "1/2-1/2", text: "½-½" }, { value: "0-1", text: "0-1" }]} />
               <button class="btn pri" onclick={() => run(0)} disabled={searching}>{searching ? "Searching…" : "Search"}</button>
             </div>

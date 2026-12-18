@@ -1,6 +1,7 @@
 <script>
   import Dialog from "./ui/Dialog.svelte";
   import Switch from "./ui/Switch.svelte";
+  import Seg from "./ui/Seg.svelte";
   import Stepper from "./ui/Stepper.svelte";
   import { roving } from "./ui/roving.js";
   import { sb } from "./sb.js";
@@ -20,6 +21,8 @@
 {/snippet}
 
 <Dialog title="Settings" {onclose}>
+  <h3 class="sh">Language</h3>
+  <Seg items={[{ value: "en", text: "English" }, { value: "vi", text: "Tiếng Việt" }]} bind:value={ui.lang} label="Language" />
   <h3 class="sh">Board design</h3>
   <div class="themes" role="radiogroup" aria-label="Board design" use:sb={{ inset: 10 }}>
     {#each ["default", ...BOARDS] as id}
@@ -27,7 +30,7 @@
         <span class="thumb" aria-hidden="true">
           {#if id === "default"}<span class="sw2"><span style="background:#ebecd0"></span><span style="background:#739552"></span><span style="background:#739552"></span><span style="background:#ebecd0"></span></span>{:else}<img src={boardUrl(id)} alt="" />{/if}
         </span>
-        <span>{nice(id)}</span>
+        <span translate={id === "default" ? undefined : "no"}>{nice(id)}</span>
       </button>
     {/each}
   </div>
@@ -36,7 +39,7 @@
     {#each ["default", ...PIECESETS] as id}
       <button class="theme" role="radio" aria-checked={ui.pieces === id} tabindex={ui.pieces === id ? 0 : -1} onclick={() => (ui.pieces = id)} onkeydown={roving}>
         <span class="pv" aria-hidden="true"><span class="pvq l">{@render knight(id, "w")}</span><span class="pvq d">{@render knight(id, "b")}</span></span>
-        <span>{id === "default" ? "Standard" : nice(id)}</span>
+        <span translate={id === "default" ? undefined : "no"}>{id === "default" ? "Standard" : nice(id)}</span>
       </button>
     {/each}
   </div>

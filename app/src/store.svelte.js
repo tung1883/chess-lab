@@ -8,8 +8,8 @@ const saved = (() => {
   }
 })();
 
-/** Remembered choices: board and piece design, evaluation bar, review depth, sidebar. */
-export const ui = $state({ theme: "default", pieces: "default", evalbar: true, depth: 18, mini: false, ...saved });
+/** Remembered choices: language, board and piece design, evaluation bar, review depth, sidebar. */
+export const ui = $state({ theme: "default", pieces: "default", evalbar: true, depth: 18, mini: false, lang: "en", ...saved });
 
 /** Where we are, and what one screen hands to another. */
 export const nav = $state({

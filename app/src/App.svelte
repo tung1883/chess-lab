@@ -1,5 +1,6 @@
 <script>
   import Logo from "./Logo.svelte";
+  import TitleBar from "./TitleBar.svelte";
   import Explorer from "./Explorer.svelte";
   import MyGames from "./MyGames.svelte";
   import Review from "./Review.svelte";
@@ -9,6 +10,7 @@
   import { invoke } from "./lib.js";
   import { ICONS } from "./icons.js";
   import { ui, nav } from "./store.svelte.js";
+  import { setLang } from "./i18n.js";
 
   let status = $state(null);
   const check = () =>
@@ -17,6 +19,9 @@
       if (s.games === null) nav.tab = "settings";
     });
   check();
+  $effect(() => setLang(ui.lang));
+  // lets tools/strings.mjs look at the page in another language
+  if (import.meta.env.DEV) window.__setLang = (l) => (ui.lang = l);
 
   const NAV = [["explorer", "Explorer"], ["games", "My games"], ["review", "Review"], ["train", "Train"], ["settings", "Settings"]];
   function key(e) {
@@ -26,6 +31,7 @@
 
 <svelte:window onkeydown={key} />
 <a class="skip" href="#main">Skip to content</a>
+<TitleBar />
 <div class="shell" class:mini={ui.mini}>
   <nav class="side" aria-label="Main">
     <div class="sidehead">

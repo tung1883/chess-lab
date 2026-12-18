@@ -132,7 +132,7 @@
     </div>
   </div>
 {:else}
-  <div class="ex rv-view" style="--bh: max(300px, min(calc(100vh - 205px), calc(100vw - var(--side) - 560px)))">
+  <div class="ex rv-view" style="--bh: max(300px, min(calc(100vh - 34px - 205px), calc(100vw - var(--side) - 560px)))">
     <div class="boardcol">
       <div class="pl" style="width:calc(var(--bh) + 26px)"><b>{flip ? data.white : data.black}</b><span class="acc">{flip ? R.white_accuracy : R.black_accuracy}</span></div>
       <div class="boardrow">
@@ -185,7 +185,6 @@
           </div>
         </div>
         <div class="mlist" role="group" aria-label="Moves" use:sb>
-          <div class="mrow start"><span class="n"></span><button class="mv" aria-current={ply === 0 ? "step" : undefined} onclick={() => go(0)}>Start</button></div>
           {#each rows as r}
             {#snippet cell(i)}
               <button class="mv" aria-current={ply === i + 1 ? "step" : undefined} onclick={() => go(i + 1)}>{R.plies[i].san}{#if SHOWN.includes(R.plies[i].class)} <span class="gl" style="--c:{CLS[R.plies[i].class][1]};--t:{CLS[R.plies[i].class][2]}" aria-hidden="true">{CLS[R.plies[i].class][0]}</span><span class="sr">{R.plies[i].class}</span>{/if}</button>

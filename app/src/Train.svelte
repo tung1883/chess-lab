@@ -150,7 +150,7 @@
 
 <div class="head"><h1>Train<small>Tactics from {counts.ready.toLocaleString()} ready puzzles · {counts.solved.toLocaleString()} solved</small></h1></div>
 
-<div class="ex" style="--bh: max(300px, min(calc(100vh - 150px), calc(100vw - var(--side) - 560px)))">
+<div class="ex" style="--bh: max(300px, min(calc(100vh - 34px - 150px), calc(100vw - var(--side) - 560px)))">
   <div class="boardcol">
     <div class="boardrow">
       <div class="bw">

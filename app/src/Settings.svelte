@@ -1,6 +1,8 @@
 <script>
   import { invoke, listen } from "./lib.js";
   import { sb } from "./sb.js";
+  import Seg from "./ui/Seg.svelte";
+  import { ui, nav } from "./store.svelte.js";
 
   let { status, onchange } = $props();
   let settings = $state({ database: "", index: "" });
@@ -49,6 +51,11 @@
 <div class="head"><h1>Settings<small>Where your database lives, and the engine</small></h1></div>
 <div class="pad" use:sb>
   <div class="stack" style="max-width:760px">
+    <div class="panel stack">
+      <h2>Appearance</h2>
+      <div class="field"><span class="lbl">Language</span><Seg items={[{ value: "en", text: "English" }, { value: "vi", text: "Tiếng Việt" }]} bind:value={ui.lang} label="Language" /></div>
+      <div><button class="btn sm" onclick={() => (nav.settings = true)}>Board and piece design…</button></div>
+    </div>
     <div class="panel stack">
       <h2>Database</h2>
       <div class="field"><label for="db-path">ChessBase database (.cbh)</label><input id="db-path" class="inp" bind:value={settings.database} /></div>

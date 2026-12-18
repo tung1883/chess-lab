@@ -67,6 +67,8 @@ export async function connect(shots) {
     const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: "main.work > section:not([hidden]) input[type=file]" });
     await send("DOM.setFileInputFiles", { nodeId, files: [path] });
   }
-  const nav = (name) => js(`[...document.querySelectorAll('.side .navbtn')].find((b) => b.textContent.trim() === ${JSON.stringify(name)}).click()`);
+  // by position, so it works in any language
+  const ORDER = ["Explorer", "My games", "Review", "Train", "Settings"];
+  const nav = (name) => js(`document.querySelectorAll('.side .navbtn')[${ORDER.indexOf(name)}].click()`);
   return { send, js, main, shot, until, mouse, clickAt, click, key, setFile, nav, problems };
 }

@@ -33,7 +33,7 @@ export default defineConfig({
 """)
 write(app / "index.html", """<!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Chess lab</title></head>
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Chess Lab</title></head>
   <body><div id="app"></div><script type="module" src="/src/main.js"></script></body>
 </html>
 """)
@@ -73,13 +73,13 @@ fn main() {
 """)
 write(tauri / "tauri.conf.json", json.dumps({
     "$schema": "https://schema.tauri.app/config/2",
-    "productName": "Chess lab",
+    "productName": "Chess Lab",
     "version": "0.1.0",
     "identifier": "local.chesslab.app",
     "build": {"beforeDevCommand": "npm run dev", "devUrl": "http://localhost:5183",
               "beforeBuildCommand": "npm run build", "frontendDist": "../dist"},
     "app": {
-        "windows": [{"title": "Chess lab", "width": 1360, "height": 940, "minWidth": 900, "minHeight": 640}],
+        "windows": [{"title": "Chess Lab", "width": 1360, "height": 940, "minWidth": 900, "minHeight": 640}],
         "security": {"csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"},
     },
     "bundle": {"active": True, "targets": ["nsis"], "icon": ["icons/icon.ico", "icons/icon.png"]},

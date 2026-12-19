@@ -1,4 +1,4 @@
-/* Chess lab: light, rounded, chunky controls. Everything is custom so nothing falls back to the system look. */
+/* Chess Lab: light, rounded, chunky controls. Everything is custom so nothing falls back to the system look. */
 * { box-sizing: border-box; margin: 0; }
 :root {
   --bg: #fff; --panel: #fff; --panel2: #f7f7f7; --line: #e5e5e5; --text: #4b4b4b; --mute: #6b6b6b;

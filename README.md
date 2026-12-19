@@ -1,67 +1,120 @@
-# Chess lab
+<h1>
+<p align="center">
+  <img src="docs/images/logo.png" alt="Chess Lab logo" width="128">
+  <br>Chess Lab
+</h1>
+  <p align="center">
+    Learn the plan, not just the move.
+    <br />
+    Train your plans, pawn structures and openings on real games.
+    <br />
+    <a href="#about">About</a>
+    ·
+    <a href="#download">Download</a>
+    ·
+    <a href="#documentation">Documentation</a>
+    ·
+    <a href="CONTRIBUTING.md">Contributing</a>
+    ·
+    <a href="HACKING.md">Developing</a>
+  </p>
+</p>
 
-Explorer, plans, game review and leak finder over ChessBase databases. Free and open source.
+![Demo: the plans of both sides, the pawn structure, the replies to an opening move, and the game database](docs/images/demo.webp)
 
-Windows. You need [Rust](https://rustup.rs), [Node](https://nodejs.org) and your own ChessBase database (`.cbh`); none
-is included. Stockfish can be downloaded from the Settings screen.
+<p align="center"><a href="docs/images/demo.mp4">Watch it with sound</a> (18 seconds)</p>
 
-Chess lab is an independent project, not affiliated with or endorsed by ChessBase, Lichess or chess.com.
+## About
 
-## App
-    cd app && npm install
-    cd app && npx tauri build             # installer in target/release/bundle/nsis
-    cd app && npx tauri dev               # while developing
+Knowing the next move only gets you so far. Once your opponent leaves the line
+you remember, what helps is knowing what you are trying to do. Chess Lab learns
+that from your ChessBase database and helps you train it:
 
-Five screens, in a light rounded design with its own controls, keyboard use throughout and a sidebar that collapses (`[`):
+1. **Plans.** See what strong players went on to do from your position, for both
+   sides: how often, by which move, and how it scored.
+2. **Pawn structures.** See which structures your opening leads to, and how each
+   side plays them, so you are ready when the theory ends.
+3. **Opening explorer.** Try moves, compare how they score, and find the ones in
+   your own games that keep costing you.
+4. **Your database.** Search millions of games, read the annotations, analyse,
+   and turn games into puzzles to solve.
 
-- **Explorer**: the move record with arrow-key stepping, an engine bar, and next moves, plans, pawn structures, a games
-  search and similar positions. The phase (opening, middlegame, endgame) is detected from the pieces left.
-- **Database**: search games by player, event, opening code, year, rating or result. An opened game shows its
-  annotations; **Analyse** adds accuracy, an evaluation graph and move marks.
-- **My games**: download your games from chess.com or Lichess (all of them), or load a PGN. Statistics, the games list and the
-  leak finder.
-- **Train**: tactics puzzles mined from the database or your games, two or more moves each, after the opponent's last move.
-- **Settings**: the database and index, plus board and piece designs (your own images in `app/public/chess_theme`, see
-  `app/src/themes.js`).
+Everything runs on your computer. Chess Lab goes online only when you ask it to:
+to download your games or the Lichess puzzles, to fetch Stockfish, to look up an
+endgame, or to open a position on Lichess.
 
-Drag with the right button to draw arrows on a board.
+Chess Lab is an independent project, not affiliated with or endorsed by
+ChessBase, Lichess or chess.com.
 
-It reads the index built by `lab index` or by the Settings screen. `tools/drive_app.mjs` runs an end-to-end check of the app
-(start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`).
+## How it helps you train
 
-## Tools
-    lab convert <base.cbh> <out.pgn>      # variations, comments, symbols and arrows
-    lab index   <base.cbh> <folder>       # game store and position index
-    lab query   <folder> --moves "e4 c5"  # results and next moves
-    lab plans   <folder> --moves "e4 c5"  # both sides' plans, as JSON
-    lab structures <folder> --moves "d4"  # games grouped by pawn structure
+| To get better at | Use |
+| --- | --- |
+| **Knowing what to do next** | Explorer > **Plans**: play through your position and compare your idea with the usual ones |
+| **Playing your structures** | Explorer > **Structures**: study the plans of each structure your opening reaches |
+| **Your openings** | Explorer > **Next moves**, and **My games** to find the moves you keep getting wrong |
+| **Understanding strong play** | **Database**: search, read annotated games, analyse them |
+| **Tactics** | **Train**: puzzles from the database, from your own games, or from Lichess |
 
-    lab puzzles --index <folder> --count 500 --mode fast   # mine tactics puzzles into puzzles.db
+The interface is in English and Vietnamese.
 
-The Train screen's Generate button runs the same miner (1 or 2 puzzles a second on six cores); it can also
-mine the games loaded in My games.
+![The usual plans of both sides in the Queen's Gambit exchange](docs/images/plans.png)
 
-`tools/stability.py` compares structure groups across three disjoint sets of games.
-    lab verify  <base.cbh> <export.db>    # decoder vs a cbh2pgn SQLite export
+![The pawn structures that position leads to](docs/images/structures.png)
 
-## Status
-- Decoder: all 10,546,690 decodable main lines of Mega Database 2024 match the Python reference;
-  variations match on a 6,953-game sample (`tools/diff_variations.py`).
-- Not decoded: Chess960, "special encoding" and non-encoded records.
-- Full index of Mega 2024: 10,546,690 games, 573 million positions, 8.9 GB, built in 90 s.
-- Annotations: text, symbols, arrows and coloured squares. The layout was checked against all
-  annotated games (`lab check-annotations`); other entry types are skipped. The app reads them from the
-  database itself; an index built before this needs `lab link <base.cbh> <folder>` (or the button on the
-  Database screen) once.
+![A tactics puzzle](docs/images/train.png)
 
-Mega Database is a commercial product: do not distribute it or an index built from it.
+## Download
 
-The CBH layouts and move tables come from cbh2pgn (MIT, see `crates/cbh/NOTICE`).
+Get the installer from the [latest release](https://github.com/tung1883/chess-lab/releases/latest)
+and run it. Chess Lab runs on Windows. It is an early version and the installer
+is not signed, so Windows SmartScreen can warn you: choose **More info**, then
+**Run anyway**. To build it yourself instead, see [Developing Chess Lab](HACKING.md).
 
-## Licence and credits
-MIT, see `LICENSE`.
+You need your own ChessBase database (`.cbh`). None is included. On the Settings
+screen, point Chess Lab at it and press **Build index** once.
 
-- CBH record layouts and move tables: [cbh2pgn](https://github.com/asdfjkl/cbh2pgn), MIT (`crates/cbh/NOTICE`).
-- Piece drawings: Colin M.L. Burnett, CC BY-SA 3.0, as bundled with python-chess (`app/src/pieces.js`).
+## Documentation
+
+- [Using Chess Lab](docs/usage.md): the index, the screens and the keys.
+- [Developing Chess Lab](HACKING.md): build, tests, layout and the command line tool.
+
+## Contributing and Developing
+
+Reports of databases that Chess Lab cannot read, or reads wrongly, are the most
+useful thing you can send. Read [Contributing to Chess Lab](CONTRIBUTING.md)
+first, and [Developing Chess Lab](HACKING.md) to build it.
+
+## Roadmap and Status
+
+Chess Lab is new. It is used by its author, with one database (Mega Database
+2024), and has not yet been used widely.
+
+|  #  | Step | Status |
+| :-: | --- | :----: |
+| 1 | Plans for both sides from any position | ✅ |
+| 2 | Pawn structures and their plans | ✅ |
+| 3 | Opening explorer and your recurring mistakes | ✅ |
+| 4 | Reading `.cbh` databases: search, annotations, analysis | ✅ |
+| 5 | Tactics puzzles | ✅ |
+| 6 | A signed installer | ❌ |
+| 7 | Building the index from PGN, without ChessBase | ❌ |
+| 8 | Chess960 and "special encoding" records | ❌ |
+| 9 | macOS and Linux | ❌ |
+
+## Related projects
+
+Other projects by the same author:
+
+- [Umbr](https://github.com/tung1883/umbr): Run several AI coding agents, each on its own account.
+- [Totality](https://github.com/tung1883/totality): A fast file manager for Windows that reads and writes Mac disks.
+- [cbh2pgn](https://github.com/tung1883/cbh2pgn): Convert chess databases from `.cbh` to `.pgn`.
+
+## License
+
+[MIT](LICENSE)
+
+- CBH record layouts and move tables: [cbh2pgn](https://github.com/asdfjkl/cbh2pgn) by Dominik Klein, MIT ([notice](crates/cbh/NOTICE)).
+- Piece drawings: Colin M.L. Burnett, CC BY-SA 3.0, as bundled with python-chess.
 - Puzzles: the [Lichess puzzle database](https://database.lichess.org), CC0, downloaded on request.
 - Engine: [Stockfish](https://stockfishchess.org), GPLv3, downloaded on request and run as a separate program.

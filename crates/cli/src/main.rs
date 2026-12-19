@@ -10,7 +10,7 @@ use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "lab", about = "Chess lab command line tools")]
+#[command(name = "lab", about = "Chess Lab command line tools")]
 struct Cli {
     #[command(subcommand)]
     command: Command,

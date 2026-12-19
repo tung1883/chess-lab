@@ -2,7 +2,7 @@
   let { size = 40 } = $props();
 </script>
 
-<svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Chess lab">
+<svg width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Chess Lab">
   <clipPath id="logoclip"><rect width="64" height="64" rx="10" /></clipPath>
   <g clip-path="url(#logoclip)">
     <rect width="64" height="64" fill="var(--sq1)" />

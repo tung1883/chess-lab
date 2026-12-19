@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Chess lab",
+  "productName": "Chess Lab",
   "version": "0.1.0",
   "identifier": "local.chesslab.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Chess lab",
+        "title": "Chess Lab",
         "width": 1360,
         "height": 940,
         "minWidth": 900,

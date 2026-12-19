@@ -4,12 +4,12 @@
   import Seg from "./ui/Seg.svelte";
   import { FLAGS } from "./icons.js";
   import { ui, nav } from "./store.svelte.js";
+  import { games, getGames } from "./jobs.svelte.js";
 
   let { status, onchange } = $props();
   let settings = $state({ database: "", index: "" });
   let busy = $state("");
   let message = $state("");
-  let fetched = $state("");
 
   invoke("get_settings").then((s) => (settings = s));
   $effect(() => {
@@ -36,18 +36,10 @@
     busy = "";
     onchange();
   }
-  async function get() {
-    busy = "Starting…";
-    fetched = "";
-    try {
-      fetched = await invoke("download_free_games");
-      settings = await invoke("get_settings");
-    } catch (e) {
-      fetched = String(e);
-    }
-    busy = "";
-    onchange();
-  }
+  // the download changes where the index is
+  $effect(() => {
+    if (games.done) invoke("get_settings").then((s) => (settings = s));
+  });
   async function build() {
     await save();
     busy = "Starting…";
@@ -76,7 +68,7 @@
       <div class="field"><label for="ix-path">Index folder (about 1 GB per million games)</label><input id="ix-path" class="inp" bind:value={settings.index} /></div>
       <div class="hx">
         <button class="btn" onclick={save} disabled={!!busy}>Save</button>
-        <button class="btn pri" onclick={build} disabled={!!busy}>{busy || "Build index"}</button>
+        <button class="btn pri" onclick={build} disabled={!!busy || games.busy}>{busy || "Build index"}</button>
         <span>{message}</span>
       </div>
       <span class="small">An interrupted build continues where it stopped.</span>
@@ -85,10 +77,14 @@
       <h2>No database?</h2>
       <span class="small">Free games: over-the-board tournaments broadcast on Lichess, both players 2200 or more. About 800 MB to download. They go into their own folder, and your other index is left as it is.</span>
       <div class="hx">
-        <button class="btn pri" onclick={get} disabled={!!busy}>{busy || "Download games"}</button>
-        <span>{fetched}</span>
+        <button class="btn pri" onclick={getGames} disabled={!!busy || games.busy}>{games.busy ? games.stage : "Download games"}</button>
+        <span>{games.message}</span>
       </div>
       <span class="small">This takes a long time on a slow connection. Keep the app open.</span>
+    </div>
+    <div class="panel stack">
+      <h2>Help</h2>
+      <div><button class="btn sm" onclick={() => (ui.onboarded = false)}>Show the introduction</button></div>
     </div>
     <div class="panel stack">
       <h2>Status</h2>

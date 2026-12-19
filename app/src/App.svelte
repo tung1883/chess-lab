@@ -6,6 +6,9 @@
   import Database from "./Database.svelte";
   import Train from "./Train.svelte";
   import Settings from "./Settings.svelte";
+  import Onboarding from "./Onboarding.svelte";
+  import { games } from "./jobs.svelte.js";
+  import { untrack } from "svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
   import { invoke } from "./lib.js";
   import { ICONS } from "./icons.js";
@@ -19,6 +22,10 @@
       if (s.games === null) nav.tab = "settings";
     });
   check();
+  // the download may finish after the introduction is closed
+  $effect(() => {
+    if (games.done) untrack(check);
+  });
   $effect(() => setLang(ui.lang));
   // lets tools/strings.mjs look at the page in another language
   if (import.meta.env.DEV) window.__setLang = (l) => (ui.lang = l);
@@ -53,5 +60,6 @@
     <section hidden={nav.tab !== "train"}><Train active={nav.tab === "train"} /></section>
     <section hidden={nav.tab !== "settings"}><Settings {status} onchange={check} /></section>
   </main>
+  {#if !ui.onboarded}<Onboarding {status} onchange={check} onclose={() => (ui.onboarded = true)} />{/if}
   {#if nav.settings}<SettingsDialog onclose={() => (nav.settings = false)} />{/if}
 </div>

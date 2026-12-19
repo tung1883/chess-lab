@@ -66,10 +66,18 @@ The interface is in English and Vietnamese.
 
 ## Download
 
-Get the installer from the [latest release](https://github.com/tung1883/chess-lab/releases/latest)
-and run it. Chess Lab runs on Windows. It is an early version and the installer
-is not signed, so Windows SmartScreen can warn you: choose **More info**, then
-**Run anyway**. To build it yourself instead, see [Developing Chess Lab](HACKING.md).
+Get the file for your system from the
+[latest release](https://github.com/tung1883/chess-lab/releases/latest). It is
+an early version and none of the installers are signed.
+
+| System | File | First run |
+| --- | --- | --- |
+| Windows | `-setup.exe` | SmartScreen can warn you: **More info**, then **Run anyway** |
+| macOS | `.dmg` | If macOS blocks it, allow it in **System Settings > Privacy & Security** |
+| Linux | `.AppImage` or `.deb` | Make the AppImage executable, then run it |
+
+The macOS and Linux builds pass their tests but have not yet been tried on a real
+machine. To build it yourself instead, see [Developing Chess Lab](HACKING.md).
 
 Then give it games, on the Settings screen:
 

@@ -14,7 +14,7 @@ if (saved.theme && !BOARDS.includes(saved.theme)) delete saved.theme;
 if (saved.pieces && !PIECESETS.includes(saved.pieces)) delete saved.pieces;
 
 /** Remembered choices: language, board and piece design, evaluation bar, review depth, sidebar. */
-export const ui = $state({ theme: "default", pieces: "default", evalbar: true, depth: 18, mini: false, lang: "en", ...saved });
+export const ui = $state({ theme: "default", pieces: "default", evalbar: true, depth: 18, mini: false, lang: "en", onboarded: false, ...saved });
 
 /** Where we are, and what one screen hands to another. */
 export const nav = $state({

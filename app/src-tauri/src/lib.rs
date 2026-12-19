@@ -123,10 +123,7 @@ fn squares(m: shakmaty::Move) -> (u8, u8, Option<char>) {
 /// Plays `sans` from `fen` (or the normal start).
 fn walk(fen: Option<&str>, sans: &[String]) -> Result<(Chess, PositionView)> {
     let mut pos: Chess = match fen.map(str::trim).filter(|f| !f.is_empty()) {
-        Some(f) => Fen::from_ascii(f.as_bytes())
-            .context("unreadable FEN")?
-            .into_position(CastlingMode::Standard)
-            .map_err(|_| anyhow!("that position is not possible"))?,
+        Some(f) => store::read_fen(f).context("that position is not possible")?,
         None => Chess::default(),
     };
     let (mut last, mut line) = (None, Vec::new());

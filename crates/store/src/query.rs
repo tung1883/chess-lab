@@ -5,8 +5,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use cbh::{player_name, tournament, RawMove};
 use memmap2::Mmap;
 use rayon::prelude::*;
-use shakmaty::fen::Fen;
-use shakmaty::{CastlingMode, Chess};
+use shakmaty::Chess;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -134,8 +133,7 @@ impl Store {
     pub fn start(&self, game: u32) -> Chess {
         self.starts
             .get(&game)
-            .and_then(|f| Fen::from_ascii(f.as_bytes()).ok())
-            .and_then(|f| f.into_position(CastlingMode::Standard).ok())
+            .and_then(|f| crate::read_fen(f))
             .unwrap_or_default()
     }
 

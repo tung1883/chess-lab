@@ -3,7 +3,7 @@
 //! hung or crashed engine shows up as a timeout / disconnect instead of a stuck thread.
 
 use anyhow::{anyhow, bail, Result};
-use shakmaty::{fen::Fen, Chess, EnPassantMode};
+use shakmaty::{fen::Fen, Chess, EnPassantMode, Position};
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -160,6 +160,8 @@ impl Analyzer for Engine {
             self.send(&format!("setoption name MultiPV value {lines}"))?;
             self.last_multipv = lines;
         }
+        let chess960 = pos.castles().mode().is_chess960();
+        self.send(&format!("setoption name UCI_Chess960 value {chess960}"))?;
         let fen = Fen::from_position(pos, EnPassantMode::Legal);
         self.send(&format!("position fen {fen}"))?;
         let mut go = format!("go depth {depth}");

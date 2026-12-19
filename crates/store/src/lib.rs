@@ -23,3 +23,10 @@ pub fn position_hash(pos: &Chess) -> u64 {
     let z: Zobrist64 = pos.zobrist_hash(EnPassantMode::Legal);
     u64::from(z)
 }
+
+/// The position a FEN describes: standard chess, or Chess960 when its castling rights need that.
+pub fn read_fen(fen: &str) -> Option<Chess> {
+    use shakmaty::{fen::Fen, CastlingMode};
+    let fen = Fen::from_ascii(fen.trim().as_bytes()).ok()?;
+    fen.clone().into_position(CastlingMode::Standard).or_else(|_| fen.into_position(CastlingMode::Chess960)).ok()
+}

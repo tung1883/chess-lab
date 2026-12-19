@@ -2,7 +2,8 @@
 
 ## What you need
 
-- Windows with the WebView2 runtime.
+- Windows with the WebView2 runtime, or macOS, or Linux with the WebKitGTK
+  packages listed in `.github/workflows/build.yml`.
 - Rust (the version in `rust-toolchain.toml` is picked up by rustup).
 - Node 20 or newer.
 

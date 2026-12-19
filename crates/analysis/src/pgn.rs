@@ -1,8 +1,7 @@
 //! A small PGN reader: tags and main line. Comments, variations and annotations are skipped.
 
-use shakmaty::fen::Fen;
 use shakmaty::san::San;
-use shakmaty::{CastlingMode, Chess, Move, Position};
+use shakmaty::{Chess, Move, Position};
 use std::collections::HashMap;
 
 #[derive(Debug)]
@@ -43,11 +42,11 @@ pub fn parse(text: &str) -> Vec<PgnGame> {
 
 fn game(tags: HashMap<String, String>, movetext: &str) -> Option<PgnGame> {
     let variant = tags.get("Variant").map(String::as_str).unwrap_or("Standard");
-    if !["Standard", "From Position"].contains(&variant) {
+    if !["Standard", "From Position", "Chess960"].contains(&variant) {
         return None;
     }
     let start: Chess = match tags.get("FEN") {
-        Some(f) => Fen::from_ascii(f.as_bytes()).ok()?.into_position(CastlingMode::Standard).ok()?,
+        Some(f) => store::read_fen(f)?,
         None => Chess::default(),
     };
     // drop comments and variations, keeping the main line

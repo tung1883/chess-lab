@@ -104,8 +104,8 @@ and has not yet been used widely.
 | 5 | Tactics puzzles | ✅ |
 | 6 | A signed installer | ❌ |
 | 7 | Building from PGN, and a free game set without ChessBase | ✅ |
-| 8 | Chess960 and "special encoding" records | ❌ |
-| 9 | macOS and Linux | ❌ |
+| 8 | Chess960 games from PGN (not yet from ChessBase files) | ⚠️ |
+| 9 | macOS and Linux (builds, not yet tried on a real machine) | ⚠️ |
 
 ## Related projects
 

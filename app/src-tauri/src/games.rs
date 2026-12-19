@@ -120,6 +120,9 @@ pub fn export(store: &Store, id: u32) -> Result<String> {
         out += &format!("[{k} \"{}\"]\n", v.replace('\\', "\\\\").replace('"', "\\\""));
     }
     if let Some(fen) = store.start_fen(id) {
+        if store.start(id).castles().mode().is_chess960() {
+            out += "[Variant \"Chess960\"]\n";
+        }
         out += &format!("[SetUp \"1\"]\n[FEN \"{fen}\"]\n");
     }
     Ok(format!("{out}\n{moves}{}\n", result_text(r.result)))

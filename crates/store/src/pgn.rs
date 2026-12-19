@@ -7,9 +7,8 @@ use crate::format::*;
 use crate::position_hash;
 use anyhow::{bail, Context, Result};
 use rayon::prelude::*;
-use shakmaty::fen::Fen;
 use shakmaty::san::San;
-use shakmaty::{CastlingMode, Chess, Position};
+use shakmaty::{Chess, Position};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -50,7 +49,7 @@ struct Parsed {
 /// Decided from the tags alone, so a game that is not wanted costs almost nothing.
 fn wanted(tags: &HashMap<String, String>, f: &PgnFilter) -> bool {
     let tag = |k: &str| tags.get(k).map_or("", String::as_str);
-    if !["", "Standard", "From Position"].contains(&tag("Variant")) {
+    if !["", "Standard", "From Position", "Chess960"].contains(&tag("Variant")) {
         return false;
     }
     if f.min_elo > 0 && ["WhiteElo", "BlackElo"].iter().any(|k| tag(k).parse::<u16>().unwrap_or(0) < f.min_elo) {
@@ -68,9 +67,10 @@ fn wanted(tags: &HashMap<String, String>, f: &PgnFilter) -> bool {
 fn parse(raw: Raw, max_ply: u8) -> Option<Parsed> {
     let fen = raw.tags.get("FEN").cloned();
     let mut pos: Chess = match &fen {
-        Some(f) => Fen::from_ascii(f.as_bytes()).ok()?.into_position(CastlingMode::Standard).ok()?,
+        Some(f) => crate::read_fen(f)?,
         None => Chess::default(),
     };
+    let mode = pos.castles().mode();
     let (mut moves, mut hashes) = (Vec::new(), Vec::new());
     let (mut comment, mut depth, mut word) = (false, 0u32, String::new());
     // one pass: comments and variations are skipped, each finished word is a move or noise
@@ -89,7 +89,7 @@ fn parse(raw: Raw, max_ply: u8) -> Option<Parsed> {
                 if !skip {
                     let san = token.replace("0-0-0", "O-O-O").replace("0-0", "O-O");
                     let Some(m) = San::from_ascii(san.as_bytes()).ok().and_then(|s| s.to_move(&pos).ok()) else { break };
-                    moves.push(pack(cbh::from_move(m)));
+                    moves.push(pack(cbh::from_move(m, mode)));
                     pos.play_unchecked(m);
                     if moves.len() <= max_ply as usize {
                         hashes.push((position_hash(&pos), moves.len() as u8));
@@ -423,6 +423,21 @@ mod tests {
             let m = cbh::to_move(&pos, raw).expect("legal");
             pos.play_unchecked(m);
         }
+        assert_eq!(store.lookup(position_hash(&pos)).len(), 1);
+    }
+
+    #[test]
+    fn reads_chess960_games() {
+        // king on f1, rook on g1: castling short swaps their places, and is legal at once
+        let pgn = "[Variant \"Chess960\"]\n[SetUp \"1\"]\n[FEN \"rbbqnkrn/pppppppp/8/8/8/8/PPPPPPPP/RBBQNKRN w KQkq - 0 1\"]\n\n1. O-O O-O 2. d4 d5 *\n";
+        let dir = std::env::temp_dir().join(format!("chess-lab-960-{}", std::process::id()));
+        build_from(pgn.as_bytes(), &dir, 60, PgnFilter::default(), &|_, _, _| {}).unwrap();
+        let store = crate::Store::open(&dir).unwrap();
+        let mut pos = store.start(0);
+        for raw in store.moves(0) {
+            pos.play_unchecked(cbh::to_move(&pos, raw).expect("legal"));
+        }
+        assert_eq!(store.moves(0).len(), 4);
         assert_eq!(store.lookup(position_hash(&pos)).len(), 1);
     }
 

@@ -24,9 +24,9 @@ pub fn to_move(pos: &Chess, raw: RawMove) -> Option<Move> {
     .ok()
 }
 
-/// A move as the index stores it.
-pub fn from_move(m: Move) -> RawMove {
-    match m.to_uci(CastlingMode::Standard) {
+/// A move as the index stores it. In Chess960 castling is written as the king taking its rook.
+pub fn from_move(m: Move, mode: CastlingMode) -> RawMove {
+    match m.to_uci(mode) {
         UciMove::Normal { from, to, promotion } => RawMove::Normal {
             from: from as u8,
             to: to as u8,

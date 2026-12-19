@@ -73,11 +73,11 @@ an early version and none of the installers are signed.
 | System | File | First run |
 | --- | --- | --- |
 | Windows | `-setup.exe` | SmartScreen can warn you: **More info**, then **Run anyway** |
-| macOS | `.dmg` | If macOS blocks it, allow it in **System Settings > Privacy & Security** |
+| macOS | `_aarch64.dmg` for Apple Silicon (M1 and later), `_x64.dmg` for Intel | If macOS blocks it, allow it in **System Settings > Privacy & Security** |
 | Linux | `.AppImage` or `.deb` | Make the AppImage executable, then run it |
 
-The macOS and Linux builds pass their tests but have not yet been tried on a real
-machine. To build it yourself instead, see [Developing Chess Lab](HACKING.md).
+The macOS builds start and index the free games on GitHub's test machines, but
+neither they nor the Linux builds have been tried by a person yet. To build it yourself instead, see [Developing Chess Lab](HACKING.md).
 
 Then give it games, on the Settings screen:
 

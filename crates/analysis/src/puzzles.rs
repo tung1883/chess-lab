@@ -14,13 +14,16 @@ use rusqlite::Connection;
 use serde::Serialize;
 use shakmaty::fen::Fen;
 use shakmaty::uci::UciMove;
-use shakmaty::{Chess, Color, EnPassantMode, Move, Position, Role};
+use shakmaty::{CastlingMode, Chess, Color, EnPassantMode, Move, Position, Role};
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 use store::Store;
+
+/// The most moves a solver is asked for.
+const MAX_MOVES: usize = 4;
 
 /// Win chance 0..1 for the side the score is given for.
 fn wc(s: Score) -> f64 { (s.win_chances() + 1.0) / 2.0 }
@@ -38,13 +41,15 @@ pub struct Params {
     pub final_depth: u32,
     /// Positions before this ply are opening theory and are skipped.
     pub min_ply: usize,
+    /// The solver must have at least this many moves in a row with only one good choice.
+    pub min_moves: usize,
 }
 
 impl Params {
     /// Depths 5, 8 and 12. About 14 puzzles a second on 6 cores; 95 in 100 still hold when
     /// re-checked at depth 18.
     pub fn fast() -> Params {
-        Params { margin: 0.3, min_win: 0.65, gate_depth: 5, gate_gap: 0.1, mid_depth: Some(8), final_depth: 12, min_ply: 12 }
+        Params { margin: 0.3, min_win: 0.65, gate_depth: 5, gate_gap: 0.1, mid_depth: Some(8), final_depth: 12, min_ply: 12, min_moves: 2 }
     }
     /// Depths 5, 10 and 14. About 11 a second; 98 in 100 hold at depth 18.
     pub fn thorough() -> Params {
@@ -57,8 +62,12 @@ pub struct Puzzle {
     /// Row id in the database; 0 until saved.
     pub id: i64,
     pub fen: String,
-    /// The engine's line in UCI, the first move being the answer.
+    /// The line in UCI: the solver's moves with the replies between them, each of the solver's
+    /// the only good one.
     pub solution: Vec<String>,
+    /// The position before the opponent's last move, and that move; empty in older puzzles.
+    pub prev_fen: String,
+    pub prev: String,
     /// "cp 120" or "mate 3", for the side to move.
     pub score: String,
     pub win: f64,
@@ -85,6 +94,10 @@ impl PuzzleDb {
                 rating INTEGER, depth INTEGER, solved INTEGER DEFAULT 0, tries INTEGER DEFAULT 0);
              CREATE INDEX IF NOT EXISTS puzzle_rating ON puzzle(rating);",
         )?;
+        // columns added later; the error for one that already exists is expected
+        for column in ["prev_fen TEXT", "prev TEXT", "moves INTEGER"] {
+            let _ = c.execute(&format!("ALTER TABLE puzzle ADD COLUMN {column}"), []);
+        }
         Ok(PuzzleDb(c))
     }
 
@@ -94,11 +107,14 @@ impl PuzzleDb {
         let mut added = 0;
         {
             let mut st = tx.prepare_cached(
-                "INSERT OR IGNORE INTO puzzle (key,fen,solution,score,win,gap,themes,source,game,ply,rating,depth) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                // a position stored by the older one-move miner is replaced
+                "INSERT INTO puzzle (key,fen,solution,score,win,gap,themes,source,game,ply,rating,depth,prev_fen,prev,moves) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
+                 ON CONFLICT(key) DO UPDATE SET solution=excluded.solution, themes=excluded.themes, prev_fen=excluded.prev_fen, prev=excluded.prev, moves=excluded.moves, solved=0
+                 WHERE excluded.moves > COALESCE(puzzle.moves, 0)",
             )?;
             for p in batch {
                 let key = p.fen.split(' ').take(4).collect::<Vec<_>>().join(" ");
-                added += st.execute((key, &p.fen, p.solution.join(" "), &p.score, p.win, p.gap, p.themes.join(" "), &p.source, p.game, p.ply, p.rating, p.depth))?;
+                added += st.execute(rusqlite::params![key, p.fen, p.solution.join(" "), p.score, p.win, p.gap, p.themes.join(" "), p.source, p.game, p.ply, p.rating, p.depth, p.prev_fen, p.prev, (p.solution.len() + 1) / 2])?;
             }
         }
         tx.commit()?;
@@ -113,7 +129,8 @@ impl PuzzleDb {
         let like = format!("%{}%", theme.unwrap_or(""));
         let skip = if exclude.is_empty() { String::new() } else { format!(" AND id NOT IN ({})", exclude.iter().map(i64::to_string).collect::<Vec<_>>().join(",")) };
         let mut st = self.0.prepare(&format!(
-            "SELECT id,fen,solution,score,win,gap,themes,source,game,ply,rating,depth FROM puzzle WHERE solved=0 AND themes LIKE ?1{skip} ORDER BY RANDOM() LIMIT ?2"
+            // older one-move puzzles are served only when no longer ones are left
+            "SELECT id,fen,solution,score,win,gap,themes,source,game,ply,rating,depth,COALESCE(prev_fen,''),COALESCE(prev,'') FROM puzzle WHERE solved=0 AND themes LIKE ?1{skip} ORDER BY COALESCE(moves,0) < 2, RANDOM() LIMIT ?2"
         ))?;
         let rows = st.query_map((like, n as i64), |r| {
             Ok(Puzzle {
@@ -129,6 +146,8 @@ impl PuzzleDb {
                 ply: r.get(9)?,
                 rating: r.get(10)?,
                 depth: r.get(11)?,
+                prev_fen: r.get(12)?,
+                prev: r.get(13)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -325,6 +344,47 @@ pub fn themes(pos: &Chess, pv: &[String], score: Score) -> Vec<String> {
     out
 }
 
+/// A first move anyone sees: taking back on the square just captured on, or taking something
+/// that is not defended.
+fn obvious(pos: &Chess, prev: Option<Move>, m: Move) -> bool {
+    if !m.is_capture() {
+        return false;
+    }
+    let recapture = prev.is_some_and(|p| p.is_capture() && p.to() == m.to());
+    let board = pos.board();
+    recapture || board.attacks_to(m.to(), !pos.turn(), board.occupied()).is_empty()
+}
+
+fn parse_move(pos: &Chess, uci: &str) -> Option<Move> {
+    UciMove::from_ascii(uci.as_bytes()).ok()?.to_move(pos).ok()
+}
+
+/// Follows the engine's line for as long as the solver has only one good move.
+fn extend(c: &Ctx, eng: &mut Engine, pos: &Chess, best: &Analysis) -> Result<Vec<String>> {
+    let mut line: Vec<String> = best.pv.iter().take(1).cloned().collect();
+    let Some(first) = line.first().and_then(|u| parse_move(pos, u)) else { return Ok(Vec::new()) };
+    let mut cur = pos.clone();
+    cur.play_unchecked(first);
+    let mut reply = best.pv.get(1).cloned();
+    while line.len() < 2 * MAX_MOVES - 1 {
+        let Some((uci, m)) = reply.take().and_then(|u| parse_move(&cur, &u).map(|m| (u, m))) else { break };
+        let mut next = cur.clone();
+        next.play_unchecked(m);
+        if next.is_game_over() {
+            break;
+        }
+        let lines = timed(&c.live.final_ns, || eng.analyze(&next, c.p.final_depth, 2, 0))?;
+        let only = next.legal_moves().len() == 1 || stage(&lines, c.p.margin, c.p.min_win).is_some();
+        let Some((answer, a)) = lines.first().and_then(|l| l.pv.first()).and_then(|u| parse_move(&next, u).map(|m| (u.clone(), m))).filter(|_| only) else { break };
+        line.push(uci);
+        line.push(answer);
+        cur = next;
+        cur.play_unchecked(a);
+        reply = lines[0].pv.get(1).cloned();
+    }
+    Ok(line)
+}
+
 /// Win chance of the best line and its lead over the second, if both clear the bar.
 fn stage(lines: &[Analysis], gap: f64, min_win: f64) -> Option<(f64, f64)> {
     let (a, b) = (lines.first()?, lines.get(1)?);
@@ -339,7 +399,7 @@ fn timed(ns: &AtomicU64, f: impl FnOnce() -> Result<Vec<Analysis>>) -> Result<Ve
     r
 }
 
-fn probe(c: &Ctx, eng: &mut Engine, pos: &Chess, g: &GameLine, ply: usize, tx: &mpsc::Sender<Puzzle>) -> Result<()> {
+fn probe(c: &Ctx, eng: &mut Engine, pos: &Chess, g: &GameLine, ply: usize, before: Option<&(Chess, Move)>, tx: &mpsc::Sender<Puzzle>) -> Result<()> {
     if pos.legal_moves().len() < 2 || !c.seen.lock().unwrap().insert(store::position_hash(pos)) {
         return Ok(());
     }
@@ -360,11 +420,25 @@ fn probe(c: &Ctx, eng: &mut Engine, pos: &Chess, g: &GameLine, ply: usize, tx: &
     let lines = timed(&l.final_ns, || eng.analyze(pos, p.final_depth, 2, 0))?;
     let Some((win, gap)) = stage(&lines, p.margin, p.min_win) else { return Ok(()) };
     let best = &lines[0];
+    let Some(first) = best.pv.first().and_then(|u| parse_move(pos, u)) else { return Ok(()) };
+    if obvious(pos, before.map(|b| b.1), first) {
+        return Ok(());
+    }
+    let solution = extend(c, eng, pos, best)?;
+    if (solution.len() + 1) / 2 < p.min_moves {
+        return Ok(());
+    }
     l.found.fetch_add(1, Relaxed);
+    let (prev_fen, prev) = match before {
+        Some((b, m)) => (Fen::from_position(b, EnPassantMode::Legal).to_string(), m.to_uci(CastlingMode::Standard).to_string()),
+        None => Default::default(),
+    };
     let _ = tx.send(Puzzle {
         id: 0,
         fen: Fen::from_position(pos, EnPassantMode::Legal).to_string(),
-        solution: best.pv.iter().take(8).cloned().collect(),
+        solution,
+        prev_fen,
+        prev,
         score: match best.score {
             Score::Cp(v) => format!("cp {v}"),
             Score::Mate(m) => format!("mate {m}"),
@@ -392,13 +466,15 @@ fn worker(c: &Ctx, tx: mpsc::Sender<Puzzle>) -> Result<()> {
         let Some(g) = c.games.get(i) else { continue };
         c.live.games.fetch_add(1, Relaxed);
         let mut pos = g.start.clone();
+        let mut before: Option<(Chess, Move)> = None;
         for (k, m) in g.moves.iter().enumerate() {
             if k >= c.p.min_ply {
                 if done() {
                     return Ok(());
                 }
-                probe(c, &mut eng, &pos, &g, k, &tx)?;
+                probe(c, &mut eng, &pos, &g, k, before.as_ref(), &tx)?;
             }
+            before = Some((pos.clone(), *m));
             pos.play_unchecked(*m);
         }
     }
@@ -464,6 +540,14 @@ mod tests {
         let pos: Chess = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1".parse::<Fen>().unwrap().into_position(shakmaty::CastlingMode::Standard).unwrap();
         let t = themes(&pos, &["a1a8".to_string()], Score::Mate(1));
         assert!(t.contains(&"mateIn1".to_string()) && t.contains(&"quietMove".to_string()) == false, "{t:?}");
+    }
+
+    #[test]
+    fn hanging_pieces_and_recaptures_are_too_easy() {
+        let pos: Chess = "4k3/8/8/3r4/8/8/3Q4/4K3 w - - 0 1".parse::<Fen>().unwrap().into_position(shakmaty::CastlingMode::Standard).unwrap();
+        let take = parse_move(&pos, "d2d5").unwrap();
+        assert!(obvious(&pos, None, take));
+        assert!(!obvious(&pos, None, parse_move(&pos, "d2d3").unwrap()));
     }
 
     #[test]

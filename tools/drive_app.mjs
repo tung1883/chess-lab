@@ -109,17 +109,17 @@ report("leak finder", (await text()).match(/[\d,]+ games checked[^\n]*|No move y
 await shot("leaks");
 await js(`[...${main}.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === 'Games').click()`);
 
-// ---- Review: a game opened from the list is analysed, then stepped with the arrow keys ----
+// ---- Database: a game opened from the list is analysed, then stepped with the arrow keys ----
 await js(`${main}.querySelector('.leak').click()`);
 const rs = await until(`document.querySelector('main.work > section:not([hidden]) .rvt')`, "the review", 180);
 report("review of one game (s)", rs);
 await sleep(500);
 await shot("review");
 await key("End");
-await until(`${main}.querySelector('.rv-view .mv[aria-current=step]')`, "End key");
+await until(`${main}.querySelector('.gv .mv[aria-current=step]')`, "End key");
 await key("Home");
 await key("ArrowRight"); await key("ArrowRight"); await key("ArrowRight");
-const at = await js(`${main}.querySelector('.rv-view .mv[aria-current=step]')?.textContent.trim()`);
+const at = await js(`${main}.querySelector('.gv .mv[aria-current=step]')?.textContent.trim()`);
 report("review arrow keys", `after three → the record is at "${at}"`);
 await shot("review-stepped");
 
@@ -153,7 +153,13 @@ for (const [f, to] of [["a2", "a3"], ["h2", "h3"], ["a7", "a6"], ["h7", "h6"], [
   if ((await text()).includes("Not the best move")) { refused = true; break; }
 }
 report("train: wrong move", refused ? "refused with a message" : "none tried");
-await drag(p.solution[0].slice(0, 2), p.solution[0].slice(2, 4), black);
+const solve = async (play) => {
+  for (let k = 0; k < p.solution.length; k += 2) {
+    await until(`window.__train.status !== 'lead' && window.__train.status !== 'reply' && window.__train.k === ${k}`, "my turn", 15);
+    await play(p.solution[k].slice(0, 2), p.solution[k].slice(2, 4));
+  }
+};
+await solve((from, to) => drag(from, to, black));
 await until(`${main}.innerText.includes('Correct!')`, "a correct answer", 10);
 report("train: mouse answer", "accepted");
 await sleep(2200);
@@ -174,8 +180,7 @@ const cursorTo = async (sq) => {
   }
   throw new Error("cursor stuck");
 };
-await cursorTo(p.solution[0].slice(0, 2)); await key("Enter");
-await cursorTo(p.solution[0].slice(2, 4)); await key("Enter");
+await solve(async (from, to) => { await cursorTo(from); await key("Enter"); await cursorTo(to); await key("Enter"); });
 await until(`${main}.innerText.includes('Correct!')`, "a correct keyboard answer", 10);
 report("train: keyboard answer", `${p.san[0]} with arrow keys and Enter`);
 await shot("train");

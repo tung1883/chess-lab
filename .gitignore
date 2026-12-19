@@ -8,3 +8,6 @@ node_modules/
 app/dist/
 app/src-tauri/gen/
 /design/chess_theme/
+# images that are not ours to share, and private design notes
+/app/public/chess_theme/
+/design/

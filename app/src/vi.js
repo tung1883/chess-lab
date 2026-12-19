@@ -1,5 +1,18 @@
 // Vietnamese. Exact phrases first, then patterns for text with numbers in it (see i18n.js).
 const W = {
+  // courses
+  "The plan in real games": "Kế hoạch trong ván thật", "It worked: White won.": "Thành công: Trắng thắng.", "It worked: Black won.": "Thành công: Đen thắng.", "It was held off: White lost.": "Bị chặn lại: Trắng thua.", "It was held off: Black lost.": "Bị chặn lại: Đen thua.",
+  "Courses and your own studies": "Khoá học và bài của bạn", "Search courses and chapters": "Tìm khoá học và chương", Calculation: "Tính toán", Strategy: "Chiến lược", "Pawn structures": "Cấu trúc tốt", Endgames: "Tàn cuộc", "← All courses": "← Tất cả khoá học", "← Back": "← Quay lại", "← Back to the course": "← Về khoá học", "← Previous": "← Trước", "Next chapter →": "Chương sau →", "Open the lesson": "Mở bài học", "Practise with puzzles": "Luyện bằng câu đố", "What to look for": "Cần để ý gì", Positions: "Thế cờ", "Positions to play": "Thế cờ để đi thử", "Play a move": "Đi thử", "Open game": "Mở ván", "Whole game": "Cả ván", "Wrong position": "Thế cờ sai", "Show the move": "Xem nước đi", "Worked positions": "Thế cờ phân tích", "The exception": "Ngoại lệ", "How it is carried out": "Cách thực hiện", Ask: "Tự hỏi", "Who does it favour?": "Có lợi cho ai?", "What to do with it": "Nên làm gì", "Look for it here": "Tìm nó ở đây",
+  "Your studies": "Bài học của bạn", "Search lessons and studies": "Tìm bài giảng và bài học", "Lesson · not started": "Bài giảng · chưa học", "Reset lesson": "Đặt lại bài giảng", "Yes, reset it": "Đúng, đặt lại",
+  // database, study and similar positions
+  Database: "Cơ sở dữ liệu", Study: "Học tập", "Open PGN": "Mở PGN", "← Results": "← Kết quả", Annotations: "Bình luận", "Find similar": "Tìm thế tương tự", "Add to study": "Thêm vào bài học",
+  "Annotated only": "Chỉ ván có bình luận", "Prepare annotations": "Chuẩn bị bình luận", "Event contains": "Giải đấu chứa", "Opening code": "Mã khai cuộc", Notes: "Ghi chú", notes: "ghi chú", Event: "Giải đấu", Year: "Năm",
+  "Find and read games": "Tìm và đọc ván cờ", "To search by position, use the Games tab in the Explorer.": "Để tìm theo thế cờ, dùng thẻ Ván cờ trong phần Khám phá.",
+  Similar: "Tương tự", "Same side": "Cùng bên", "Mirrored or colours reversed": "Đối xứng hoặc đổi màu", "Nothing close enough was found.": "Không tìm thấy thế đủ giống.",
+  Explore: "Duyệt", Read: "Đọc", Drill: "Luyện", Write: "Soạn", "+ New study": "+ Bài học mới", "Search your studies": "Tìm trong bài học của bạn", "Your openings, structures and endgames": "Khai cuộc, cấu trúc và tàn cuộc của bạn",
+  "I play White": "Tôi cầm Trắng", "I play Black": "Tôi cầm Đen", "Delete this move": "Xoá nước này", "Delete study": "Xoá bài học", "Yes, delete the study": "Đúng, xoá bài học", "Keep it": "Giữ lại",
+  "Play it out vs engine": "Đấu tiếp với máy", "Stop playing": "Dừng", "Your move.": "Đến lượt bạn.", "Open in Explorer": "Mở trong Khám phá", "Show answer": "Xem đáp án", "Next card": "Thẻ tiếp", "Nothing due": "Chưa đến hạn", Start: "Đầu",
+  "Replay last move": "Xem lại nước vừa đi", "Watch your opponent's move…": "Xem nước đi của đối thủ…", "Keep going.": "Đi tiếp.",
   // shell
   "Skip to content": "Chuyển đến nội dung", Main: "Chính", "Collapse sidebar": "Thu gọn thanh bên", "Expand sidebar": "Mở rộng thanh bên",
   "Collapse sidebar ( [ )": "Thu gọn thanh bên ( [ )", "Expand sidebar ( [ )": "Mở rộng thanh bên ( [ )",

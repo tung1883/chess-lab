@@ -1,6 +1,7 @@
 //! The tactics trainer: serving puzzles and mining new ones in the background.
 
 use crate::{engine_path, reply, workers, walk, AppState, PositionView, Reply};
+use analysis::lichess::LichessDb;
 use analysis::pgn;
 use analysis::puzzles::{mine, Games, Params, PgnGames, Puzzle, PuzzleDb, StoreGames};
 use anyhow::{anyhow, Context, Result};
@@ -21,8 +22,12 @@ fn db(state: &AppState) -> Result<PuzzleDb> {
 pub struct PuzzleView {
     id: i64,
     fen: String,
-    /// The engine's line in UCI; the first move is the answer.
+    /// The line in UCI: the solver's moves at the even places, the replies between.
     solution: Vec<String>,
+    /// The position before the opponent's last move and that move, empty in older puzzles.
+    prev_fen: String,
+    prev: String,
+    prev_san: String,
     /// The same line in SAN.
     san: Vec<String>,
     themes: Vec<String>,
@@ -39,12 +44,36 @@ fn view(p: Puzzle) -> Result<PuzzleView> {
         let m = UciMove::from_ascii(u.as_bytes())?.to_move(&pos)?;
         san.push(SanPlus::from_move_and_play_unchecked(&mut pos, m).to_string());
     }
-    Ok(PuzzleView { id: p.id, fen: p.fen, solution: p.solution, san, themes: p.themes, rating: p.rating, source: p.source, turn })
+    let prev_san = Fen::from_ascii(p.prev_fen.as_bytes())
+        .ok()
+        .and_then(|f| f.into_position::<Chess>(CastlingMode::Standard).ok())
+        .and_then(|mut before| {
+            let m = UciMove::from_ascii(p.prev.as_bytes()).ok()?.to_move(&before).ok()?;
+            Some(SanPlus::from_move_and_play_unchecked(&mut before, m).to_string())
+        })
+        .unwrap_or_default();
+    // older puzzles stored the whole engine line but only checked its first move
+    let checked = if prev_san.is_empty() { 1 } else { p.solution.len() };
+    let mut solution = p.solution;
+    solution.truncate(checked);
+    san.truncate(checked);
+    Ok(PuzzleView { id: p.id, fen: p.fen, prev_fen: p.prev_fen, prev: p.prev, prev_san, solution, san, themes: p.themes, rating: p.rating, source: p.source, turn })
 }
 
 #[tauri::command(async)]
-pub fn puzzle_next(state: State<AppState>, theme: Option<String>, exclude: Vec<i64>) -> Reply<Option<PuzzleView>> {
-    reply((|| db(&state)?.next(theme.as_deref().filter(|t| !t.is_empty()), &exclude)?.map(view).transpose())())
+pub fn puzzle_next(state: State<AppState>, theme: Option<String>, exclude: Vec<i64>, lichess: Option<(u32, u32)>) -> Reply<Option<PuzzleView>> {
+    reply((|| {
+        let theme = theme.as_deref().filter(|t| !t.is_empty());
+        let found = match lichess {
+            // a rating range asks the Lichess puzzles
+            Some((low, high)) => {
+                let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos().wrapping_mul(2654435761));
+                LichessDb::open(&crate::lichess::puzzle_file(&state))?.next(low, high, theme, &exclude, at)?
+            }
+            None => db(&state)?.next(theme, &exclude)?,
+        };
+        found.map(view).transpose()
+    })())
 }
 
 #[derive(Serialize)]
@@ -67,8 +96,12 @@ pub fn puzzle_counts(state: State<AppState>) -> Reply<Counts> {
 }
 
 #[tauri::command(async)]
-pub fn puzzle_mark(state: State<AppState>, id: i64, solved: bool) -> Reply<()> {
-    reply(db(&state).and_then(|d| d.mark(id, solved)))
+pub fn puzzle_mark(state: State<AppState>, id: i64, solved: bool, source: String) -> Reply<()> {
+    reply(if source == "lichess" {
+        LichessDb::open(&crate::lichess::puzzle_file(&state)).and_then(|d| d.mark(id, solved))
+    } else {
+        db(&state).and_then(|d| d.mark(id, solved))
+    })
 }
 
 /// Remembers the games loaded in My leaks, so puzzles can be mined from them.

@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+zstd = "0.13"
 cbh = { path = "../cbh" }
 store = { path = "../store" }
 engine = { path = "../engine" }

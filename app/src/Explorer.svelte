@@ -7,8 +7,10 @@
   import Switch from "./ui/Switch.svelte";
   import Select from "./ui/Select.svelte";
   import SetupDialog from "./SetupDialog.svelte";
+  import Similar from "./Similar.svelte";
+  import Lichess from "./Lichess.svelte";
   import { invoke, B, W, START, pct } from "./lib.js";
-  import { nav, ui, openReview } from "./store.svelte.js";
+  import { nav, ui, openGame } from "./store.svelte.js";
   import { sb } from "./sb.js";
   import { TOOLS } from "./icons.js";
 
@@ -41,7 +43,8 @@
       seenN = n.n;
       startFen = n.fen;
       full = [...n.sans];
-      ply = full.length;
+      ply = n.ply ?? full.length;
+      if (n.tab) tab = n.tab;
     }
   });
 
@@ -95,7 +98,7 @@
   const PHASE_TAB = { opening: "moves", middle: "plans", end: "moves" };
   $effect(() => {
     const p = phase;
-    untrack(() => (tab = PHASE_TAB[p]));
+    untrack(() => tab !== "similar" && (tab = PHASE_TAB[p]));
   });
   const phaseNote = $derived(
     phase === "opening" ? `Exact-position statistics from ${total.toLocaleString()} games.`
@@ -173,14 +176,14 @@
   function steps(plan, color) {
     const arrows = [], nums = [];
     plan?.steps.forEach((s, i) => {
-      arrows.push({ path: [s.from, s.to], color, width: 15 });
+      arrows.push({ path: [s.from, s.to], color });
       nums.push({ sq: s.to, n: i + 1, color });
     });
     return { arrows, nums };
   }
   const drawn = $derived.by(() => {
     if (tab === "structures" && group) {
-      return { nums: [], arrows: [["white", W], ["black", B]].filter(([s]) => shownSides === "both" || shownSides === s).flatMap(([side, color]) => group[side].map((r) => ({ path: [r.from, r.to], color, width: 7 + r.pct / 10, op: 0.8 }))) };
+      return { nums: [], arrows: [["white", W], ["black", B]].filter(([s]) => shownSides === "both" || shownSides === s).flatMap(([side, color]) => group[side].map((r) => ({ path: r.path, color }))) };
     }
     if (tab === "plans") {
       if (sel) return steps(sel, picked.startsWith("white") ? W : B);
@@ -188,7 +191,7 @@
       return { arrows: top.flatMap((t) => t.arrows), nums: top.flatMap((t) => t.nums) };
     }
     if (tab === "moves") {
-      return { nums: [], arrows: (data?.moves ?? []).slice(0, 3).map((m, i) => ({ path: [m.from, m.to], color: W, width: [20, 14, 9][i], op: [0.85, 0.65, 0.5][i] })) };
+      return { nums: [], arrows: (data?.moves ?? []).slice(0, 3).map((m) => ({ path: [m.from, m.to], color: W })) };
     }
     return { nums: [], arrows: [] };
   });
@@ -214,13 +217,6 @@
     pos.fen;
     untrack(() => (found = null));
   });
-  async function reviewRow(r) {
-    try {
-      openReview(await invoke("game_pgn", { id: r.id }));
-    } catch (e) {
-      error = String(e);
-    }
-  }
 </script>
 
 <svelte:window onkeydown={key} />
@@ -272,7 +268,8 @@
     </section>
 
     <section class="panel an">
-      <Tabs items={[{ value: "moves", text: "Next moves" }, { value: "plans", text: "Plans" }, { value: "structures", text: "Structures" }, { value: "games", text: "Games" }]} bind:value={tab} label="Analysis" />
+      <div class="lichess-bar"><Lichess fen={pos.fen} /></div>
+      <Tabs items={[{ value: "moves", text: "Next moves" }, { value: "plans", text: "Plans" }, { value: "structures", text: "Structures" }, { value: "games", text: "Games" }, { value: "similar", text: "Similar" }]} bind:value={tab} label="Analysis" />
       <div class="anbody" role="tabpanel" tabindex="0" aria-label="Analysis" use:sb>
         <p class="small" style="margin-bottom:8px">{phaseNote}</p>
         {#if tab === "moves"}
@@ -323,6 +320,8 @@
               <div style="margin-top:10px"><Seg items={[{ value: "both", text: "Both" }, { value: "white", text: "White" }, { value: "black", text: "Black" }]} bind:value={shownSides} label="Show arrows for" /></div>
             {/if}
           {/if}
+        {:else if tab === "similar"}
+          <Similar fen={startFen} sans={line} plan={full.slice(ply)} />
         {:else}
           <div class="stack" style="gap:10px">
             <div class="field"><label for="g-player">Player name contains</label><input id="g-player" class="inp" placeholder="e.g. Carlsen" bind:value={search.player} /></div>
@@ -339,9 +338,9 @@
               <div><b>{found.total.toLocaleString()} games</b> <span class="small">White wins {pct(found.results[0], found.total)}% · draws {pct(found.results[1], found.total)}% · Black wins {pct(found.results[2], found.total)}%</span></div>
               <ul class="rows">
                 {#each found.rows as r}
-                  <li><button class="leak" onclick={() => reviewRow(r)} style="grid-template-columns:1fr auto">
+                  <li><button class="leak" onclick={() => openGame(r.id, r.ply)} style="grid-template-columns:1fr auto">
                     <span><b>{r.white}</b> <small>{r.white_elo || ""}</small> – <b>{r.black}</b> <small>{r.black_elo || ""}</small><br /><small>{r.result} · {r.year || "?"} · {r.event}</small></span>
-                    <span class="num">Review →</span>
+                    <span class="num">Read →</span>
                   </button></li>
                 {/each}
               </ul>

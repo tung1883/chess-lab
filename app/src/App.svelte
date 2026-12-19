@@ -3,7 +3,7 @@
   import TitleBar from "./TitleBar.svelte";
   import Explorer from "./Explorer.svelte";
   import MyGames from "./MyGames.svelte";
-  import Review from "./Review.svelte";
+  import Database from "./Database.svelte";
   import Train from "./Train.svelte";
   import Settings from "./Settings.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
@@ -23,7 +23,7 @@
   // lets tools/strings.mjs look at the page in another language
   if (import.meta.env.DEV) window.__setLang = (l) => (ui.lang = l);
 
-  const NAV = [["explorer", "Explorer"], ["games", "My games"], ["review", "Review"], ["train", "Train"], ["settings", "Settings"]];
+  const NAV = [["explorer", "Explorer"], ["database", "Database"], ["games", "My games"], ["train", "Train"], ["settings", "Settings"]];
   function key(e) {
     if (e.key === "[" && !e.target.matches("input,textarea") && !e.ctrlKey && !e.altKey && !e.metaKey) ui.mini = !ui.mini;
   }
@@ -49,7 +49,7 @@
     <!-- screens stay mounted so their results survive a change of screen -->
     <section hidden={nav.tab !== "explorer"}>{#if status?.games != null}<Explorer active={nav.tab === "explorer"} />{/if}</section>
     <section hidden={nav.tab !== "games"}><MyGames active={nav.tab === "games"} /></section>
-    <section hidden={nav.tab !== "review"}><Review active={nav.tab === "review"} /></section>
+    <section hidden={nav.tab !== "database"}><Database active={nav.tab === "database"} /></section>
     <section hidden={nav.tab !== "train"}><Train active={nav.tab === "train"} /></section>
     <section hidden={nav.tab !== "settings"}><Settings {status} onchange={check} /></section>
   </main>

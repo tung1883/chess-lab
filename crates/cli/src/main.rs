@@ -129,6 +129,10 @@ enum Command {
         #[arg(long)]
         margin: Option<f64>,
     },
+    /// Record which database game each game of an index is, so its annotations can be shown.
+    Link { cbh: PathBuf, index: PathBuf },
+    /// Read a downloaded lichess_db_puzzle.csv.zst into the app's puzzle file.
+    LichessPuzzles { csv: PathBuf, out: PathBuf },
     /// Check how annotations line up with the moves they belong to.
     CheckAnnotations { cbh: PathBuf },
     /// Print "record<TAB>movetext with variations", for differential tests.
@@ -156,6 +160,12 @@ fn main() -> Result<()> {
         Command::Check { index: dir, cbh, records, samples } => index::check(&dir, &cbh, records, samples),
         Command::Puzzles { index, pgn, out, count, mode, min_elo, max_elo, games, workers, seed, engine, gate_depth, gate_gap, mid_depth, final_depth, margin } => {
             puzzles::run(index.as_deref(), pgn.as_deref(), &out, count, &mode, min_elo, max_elo, games, workers, seed, engine.as_deref(), [gate_depth.map(f64::from), gate_gap, mid_depth.map(f64::from), final_depth.map(f64::from), margin])
+        }
+        Command::Link { cbh, index } => store::link(&cbh, &index, &|stage, done, total| eprint!("\r{stage} {done}/{total}")),
+        Command::LichessPuzzles { csv, out } => {
+            let n = analysis::lichess::import(std::fs::File::open(csv)?, &out, &|n| eprint!("\r{n} puzzles"))?;
+            println!("\n{n} puzzles in {}", out.display());
+            Ok(())
         }
         Command::CheckAnnotations { cbh } => annotations::check(&cbh),
         Command::Dump { cbh, from, step, count } => convert::dump(&cbh, from, step, count),

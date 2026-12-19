@@ -23,6 +23,8 @@ pub struct Search {
 
 #[derive(Serialize)]
 pub struct GameRow {
+    eco: String,
+    annotated: bool,
     id: u32,
     ply: u8,
     white: String,
@@ -41,13 +43,15 @@ pub struct Found {
     rows: Vec<GameRow>,
 }
 
-fn result_text(r: u8) -> &'static str {
+pub fn result_text(r: u8) -> &'static str {
     ["1-0", "1/2-1/2", "0-1", "*"][r.min(3) as usize]
 }
 
-fn row(store: &Store, hit: Hit) -> GameRow {
+pub fn row(store: &Store, hit: Hit) -> GameRow {
     let r = store.record(hit.game);
     GameRow {
+        eco: if r.eco == 0 { String::new() } else { cbh::eco_name(r.eco - 1) },
+        annotated: store.link_of(hit.game).is_some_and(|l| l.1),
         id: hit.game,
         ply: hit.ply,
         white: store.player(r.white),
@@ -84,7 +88,7 @@ pub fn search_games(state: State<AppState>, fen: Option<String>, sans: Vec<Strin
     })())
 }
 
-fn export(store: &Store, id: u32) -> Result<String> {
+pub fn export(store: &Store, id: u32) -> Result<String> {
     if id as usize >= store.len() {
         return Err(anyhow!("no such game"));
     }
@@ -150,6 +154,36 @@ pub fn matches(game: &PgnGame, speed: &str, since: &str) -> bool {
     }
 }
 
+/// (year, month) of an archive address ending ".../2024/03".
+fn month_of(url: &str) -> (i64, i64) {
+    let mut parts = url.rsplit('/');
+    let month = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+    (parts.next().and_then(|v| v.parse().ok()).unwrap_or(0), month)
+}
+
+/// (year, month) of a time in milliseconds since 1970.
+fn month(ms: u64) -> (i64, i64) {
+    // Howard Hinnant's civil-from-days
+    let z = (ms / 86_400_000) as i64 + 719_468;
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + z.div_euclid(146_097) * 400 + i64::from(m <= 2), m)
+}
+
+/// The downloaded games kept between runs, for syncing.
+#[tauri::command(async)]
+pub fn my_games_load(state: State<AppState>) -> Reply<String> {
+    reply(Ok(std::fs::read_to_string(state.data.join("my-games.pgn")).unwrap_or_default()))
+}
+
+#[tauri::command(async)]
+pub fn my_games_save(state: State<AppState>, text: String) -> Reply<()> {
+    reply(std::fs::write(state.data.join("my-games.pgn"), text).map_err(Into::into))
+}
+
 /// Upper bound on one response, so a runaway answer cannot fill the memory. A busy Lichess account is a few hundred MB.
 const LIMIT: u64 = 2 << 30;
 
@@ -179,14 +213,16 @@ fn fetch(url: &str) -> Result<String> {
 
 /// Every game of a user, however many. `progress(done, total)`: months fetched of all months for
 /// chess.com; games received so far (total 0) for Lichess, which streams everything in one answer.
-fn download(site: &str, user: &str, progress: &dyn Fn(usize, usize)) -> Result<String> {
+/// `since` (milliseconds) limits it to games from then on; 0 for all of them.
+fn download(site: &str, user: &str, since: u64, progress: &dyn Fn(usize, usize)) -> Result<String> {
     if user.is_empty() || !user.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err(anyhow!("that is not a user name"));
     }
     match site {
         "lichess" => {
             use std::io::Read;
-            let mut reader = get(&format!("https://lichess.org/api/games/user/{user}?opening=true"))?.into_reader().take(LIMIT);
+            let from = if since > 0 { format!("&since={since}") } else { String::new() };
+            let mut reader = get(&format!("https://lichess.org/api/games/user/{user}?opening=true{from}"))?.into_reader().take(LIMIT);
             let (mut bytes, mut chunk, mut games) = (Vec::new(), [0u8; 1 << 16], 0);
             loop {
                 let n = reader.read(&mut chunk)?;
@@ -201,7 +237,7 @@ fn download(site: &str, user: &str, progress: &dyn Fn(usize, usize)) -> Result<S
         }
         "chess.com" => {
             let list: serde_json::Value = serde_json::from_str(&fetch(&format!("https://api.chess.com/pub/player/{user}/games/archives"))?)?;
-            let months: Vec<&str> = list["archives"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).filter(|u| u.starts_with("https://api.chess.com/")).collect()).unwrap_or_default();
+            let months: Vec<&str> = list["archives"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).filter(|u| u.starts_with("https://api.chess.com/")).filter(|u| since == 0 || month_of(u) >= month(since)).collect()).unwrap_or_default();
             let mut all = String::new();
             // newest month first, one request at a time as chess.com asks
             for (i, url) in months.iter().rev().enumerate() {
@@ -223,20 +259,27 @@ fn download(site: &str, user: &str, progress: &dyn Fn(usize, usize)) -> Result<S
 
 /// Sends the user name to the chosen site; only ever called from the Download button.
 #[tauri::command(async)]
-pub fn download_games(app: AppHandle, site: String, user: String) -> Reply<String> {
-    reply(download(&site, user.trim(), &|done, total| {
+pub fn download_games(app: AppHandle, site: String, user: String, since: Option<u64>) -> Reply<String> {
+    reply(download(&site, user.trim(), since.unwrap_or(0), &|done, total| {
         let _ = app.emit("progress", ("Downloading", done, total));
     }))
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn months_from_times() {
+        assert_eq!(super::month(1_704_067_200_000), (2024, 1));
+        assert_eq!(super::month(1_709_251_199_000), (2024, 2));
+        assert_eq!(super::month_of("https://api.chess.com/pub/player/x/games/2024/03"), (2024, 3));
+    }
+
     /// Network test, run by hand: `cargo test download_all -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn download_all_chesscom() {
         let seen = std::cell::Cell::new((0, 0));
-        let text = super::download("chess.com", "magnuscarlsen", &|d, t| seen.set((d, t))).unwrap();
+        let text = super::download("chess.com", "magnuscarlsen", 0, &|d, t| seen.set((d, t))).unwrap();
         let games = text.matches("[Event ").count();
         println!("{games} games, last progress {:?}", seen.get());
         assert!(games > 100 && seen.get().0 == seen.get().1 && seen.get().1 > 6);
@@ -247,7 +290,7 @@ mod tests {
     #[ignore]
     fn download_all_lichess() {
         let seen = std::cell::Cell::new((0, 0));
-        let text = super::download("lichess", "neio", &|d, t| seen.set((d, t))).unwrap();
+        let text = super::download("lichess", "neio", 0, &|d, t| seen.set((d, t))).unwrap();
         let games = text.matches("[Event ").count();
         println!("{games} games, last progress {:?}", seen.get());
         assert!(games > 150 && seen.get() == (games, 0));

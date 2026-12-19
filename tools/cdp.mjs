@@ -68,7 +68,7 @@ export async function connect(shots) {
     await send("DOM.setFileInputFiles", { nodeId, files: [path] });
   }
   // by position, so it works in any language
-  const ORDER = ["Explorer", "My games", "Review", "Train", "Settings"];
+  const ORDER = ["Explorer", "Database", "My games", "Train", "Settings"];
   const nav = (name) => js(`document.querySelectorAll('.side .navbtn')[${ORDER.indexOf(name)}].click()`);
   return { send, js, main, shot, until, mouse, clickAt, click, key, setFile, nav, problems };
 }

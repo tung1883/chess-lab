@@ -229,3 +229,45 @@ input:focus-visible { outline-offset: 0; }
 .sbt:hover, .sbt.drag { filter: brightness(.92); }
 @media (prefers-reduced-motion: reduce) { .sbt, .evalbar .ewh, .sw .knob:after { transition: none; } }
 @media (max-width: 1000px) { .ex { grid-template-columns: 1fr; overflow: auto; } .rightcol { min-height: 0; } .rc { position: static; } .gm { grid-template-columns: 1fr; } .shell { --side: 76px; } }
+
+/* database and study */
+.score { overflow: auto; min-height: 120px; line-height: 2.1; }
+.score > .mv, .score .var .mv { width: auto; display: inline-block; padding: 0 6px; }
+.score p { background: var(--panel2); border-left: 4px solid var(--blue-edge); border-radius: 8px; padding: 6px 10px; line-height: 1.45; margin: 4px 0; user-select: text; }
+.score .var { color: var(--mute); margin-left: 8px; border-left: 2px solid var(--line); padding-left: 10px; line-height: 1.7; font-size: 14px; }
+.gvside { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.gvside > .score { flex: 1 0 200px; max-height: 100%; }
+.gvside > :not(.score) { flex: none; }
+.games { width: 100%; border-collapse: collapse; }
+.games th { text-align: left; font-size: 12px; text-transform: uppercase; color: var(--mute); }
+.games th, .games td { padding: 6px 8px; border-bottom: 2px solid var(--line); }
+.games tbody tr { cursor: pointer; }
+.games tbody tr:hover { background: var(--blue-bg); }
+.games .link { font-weight: inherit; padding: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.scard { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 18px; }
+.scard:hover, .simcard:hover { background: var(--panel2); }
+.simboard { display: block; position: relative; aspect-ratio: 1; width: 100%; pointer-events: none; }
+.simcard { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; padding: 8px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 14px; }
+/* five analysis tabs have to fit the column */
+.an .tabs { gap: 0; }
+.an .tabs [role=tab] { padding-left: 6px; padding-right: 6px; letter-spacing: 0; font-size: 12px; }
+.gv .boardcol > .stepctl { margin-top: 24px !important; justify-content: center; }
+.note-box { height: 140px; display: flex; flex-direction: column; }
+.note-box > p { flex: 1; min-height: 0; overflow: auto; margin-top: 6px; }
+.pattern { display: grid; grid-template-columns: minmax(280px, min(560px, calc(100vh - 300px))) minmax(260px, 1fr); gap: 20px; align-items: start; }
+.pattern .simboard.live { pointer-events: auto; }
+/* stays in reach while the list under it scrolls; above the boards, which are positioned */
+.floating { position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 4px 0 8px; margin: -4px 0 -8px; }
+.lichess-bar { flex: none; margin-bottom: 8px; }
+/* hidden means hidden, whatever display a class gives */
+[hidden] { display: none !important; }
+.thumb { width: 100%; height: 100%; border-radius: 4px; display: block; }
+/* cards out of sight are not laid out or painted */
+.cards > .scard { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+/* the list clips anything drawn outside it, so the focus ring is the border itself */
+.floating .inp:focus-visible { outline: none; border-color: var(--blue); }
+.cards > .scard .about { color: var(--text); line-height: 1.35; }
+.cards > .scard .tag { margin-top: auto; }
+.explain { margin: 8px 0 12px; max-width: 760px; }
+.explain li { list-style: disc; margin-left: 18px; }

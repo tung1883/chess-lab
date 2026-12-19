@@ -1,4 +1,5 @@
 use crate::format::*;
+use crate::links::ANNOTATED;
 use crate::position_hash;
 use anyhow::{anyhow, bail, Context, Result};
 use cbh::{player_name, tournament, RawMove};
@@ -19,6 +20,7 @@ pub struct Store {
     events: Vec<u8>,
     starts: HashMap<u32, String>,
     buckets: Vec<OnceLock<Option<Mmap>>>,
+    links: OnceLock<Option<Mmap>>,
     pub max_ply: u8,
 }
 
@@ -38,6 +40,19 @@ pub struct Filter {
     pub player: Option<String>,
     /// 0 white wins, 1 draw, 2 black wins.
     pub result: Option<u8>,
+}
+
+/// What the Database screen searches by; empty strings and `None` mean anything.
+#[derive(Clone, Debug, Default)]
+pub struct GameFilter {
+    pub player: String,
+    pub event: String,
+    /// An ECO code or the start of one.
+    pub eco: String,
+    pub years: Option<(u16, u16)>,
+    pub min_elo: u16,
+    pub result: Option<u8>,
+    pub annotated: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -88,6 +103,7 @@ impl Store {
             events: fs::read(dir.join("events.cbt"))?,
             starts,
             buckets: (0..BUCKETS).map(|_| OnceLock::new()).collect(),
+            links: OnceLock::new(),
             max_ply,
         })
     }
@@ -124,6 +140,47 @@ impl Store {
     }
 
     pub fn start_fen(&self, game: u32) -> Option<&str> { self.starts.get(&game).map(String::as_str) }
+
+    fn links(&self) -> Option<&[u8]> {
+        self.links.get_or_init(|| map(&self.dir.join("links.bin")).ok().flatten().filter(|m| m.len() == self.len() * 4)).as_deref()
+    }
+
+    pub fn has_links(&self) -> bool { self.links().is_some() }
+
+    /// The database record a game came from, and whether it has notes.
+    pub fn link_of(&self, game: u32) -> Option<(usize, bool)> {
+        let at = game as usize * 4;
+        let v = u32::from_le_bytes(self.links()?.get(at..at + 4)?.try_into().ok()?);
+        Some(((v & !ANNOTATED) as usize, v & ANNOTATED != 0))
+    }
+
+    /// Games passing the filter, strongest first; with `pos`, only those reaching it, at the ply
+    /// where they do.
+    pub fn search(&self, pos: Option<&Chess>, filter: &GameFilter) -> Vec<Hit> {
+        let players = (!filter.player.is_empty()).then(|| self.players_matching(&filter.player));
+        let event = filter.event.to_lowercase();
+        // "C6" means C60 to C69
+        let eco = filter.eco.to_ascii_uppercase();
+        let keep = |game: u32| {
+            let r = self.record(game);
+            (filter.min_elo == 0 || r.white_elo.min(r.black_elo) >= filter.min_elo)
+                && filter.years.is_none_or(|(a, b)| (a..=b).contains(&r.year))
+                && filter.result.is_none_or(|x| x == r.result)
+                && players.as_ref().is_none_or(|p| p.contains(&r.white) || p.contains(&r.black))
+                && (eco.is_empty() || r.eco > 0 && cbh::eco_name(r.eco - 1).starts_with(&eco))
+                && (!filter.annotated || self.link_of(game).is_some_and(|l| l.1))
+                && (event.is_empty() || self.event(r.event).0.to_lowercase().contains(&event))
+        };
+        let mut hits: Vec<Hit> = match pos {
+            Some(p) if *p != Chess::default() => self.lookup(position_hash(p)).into_par_iter().filter(|h| keep(h.game)).collect(),
+            _ => (0..self.len() as u32).into_par_iter().filter(|&g| keep(g)).map(|game| Hit { game, ply: 0 }).collect(),
+        };
+        hits.par_sort_unstable_by_key(|h| {
+            let r = self.record(h.game);
+            std::cmp::Reverse((r.white_elo as u32 + r.black_elo as u32, r.year, h.game))
+        });
+        hits
+    }
 
     pub fn player(&self, id: u32) -> String { player_name(&self.players, id) }
 

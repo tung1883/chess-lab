@@ -1,6 +1,8 @@
 //! Commands the interface calls. Slow ones run off the UI thread (`command(async)`).
 
+mod database;
 mod games;
+mod lichess;
 mod puzzles;
 
 use analysis::cache::Cache;
@@ -32,7 +34,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            database: r"".into(),
+            database: String::new(),
             index: r"C:\chess-lab-index".into(),
         }
     }
@@ -42,6 +44,7 @@ impl Default for Settings {
 struct AppState {
     settings: Mutex<Settings>,
     store: Mutex<Option<Arc<Store>>>,
+    database: Mutex<Option<Arc<cbh::Database>>>,
     cache: Mutex<Option<Arc<Mutex<Cache>>>>,
     explored: Mutex<HashMap<(String, u16), Arc<Explored>>>,
     /// PGN text of the games loaded in My leaks, for mining puzzles from them.
@@ -280,6 +283,7 @@ fn save_settings(state: State<AppState>, settings: Settings) -> Reply<()> {
         std::fs::write(state.data.join("settings.json"), serde_json::to_vec_pretty(&settings)?)?;
         *state.settings.lock().unwrap() = settings;
         *state.store.lock().unwrap() = None;
+        *state.database.lock().unwrap() = None;
         state.explored.lock().unwrap().clear();
         Ok(())
     })())
@@ -322,6 +326,17 @@ pub fn run() {
             build_index,
             games::search_games,
             games::game_pgn,
+            database::db_search,
+            database::link_games,
+            database::game_view,
+            database::pgn_view,
+            database::similar_positions,
+            lichess::lichess_puzzle_count,
+            lichess::lichess_puzzle_download,
+            lichess::open_lichess,
+            lichess::tablebase,
+            games::my_games_load,
+            games::my_games_save,
             games::download_games,
             puzzles::puzzle_next,
             puzzles::puzzle_counts,

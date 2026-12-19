@@ -3,7 +3,7 @@
 
 use crate::plans::Sample;
 use serde::Serialize;
-use shakmaty::{Board, Chess, Color, Move, Position, Role, Square};
+use shakmaty::{Board, Chess, Color, File, Move, Position, Role, Square};
 use std::collections::{BTreeMap, HashMap};
 
 /// Half-moves from the start of the game at which the structure is read (move 12).
@@ -13,7 +13,7 @@ pub const MAX_START_PLY: usize = 19;
 const SHOWN: usize = 8;
 /// A piece or pawn route is listed when this share of the group plays it.
 const TYPICAL: f64 = 0.40;
-const ROUTES: usize = 6;
+const ROUTES: usize = 8;
 /// Smaller groups are too noisy to describe.
 const MIN_GROUP: usize = 25;
 
@@ -21,8 +21,15 @@ const MIN_GROUP: usize = 25;
 pub struct Route {
     pub from: u8,
     pub to: u8,
+    /// Squares passed through, `from` and `to` included, the way most games went.
+    pub path: Vec<u8>,
     pub text: String,
     pub pct: u8,
+    /// Typical (median) move number at which the piece arrives. Routes are listed in this order.
+    pub by: u32,
+    /// Of the games playing both this route and the next one listed, the share that finish this
+    /// one first. `None` for the last.
+    pub before_next: Option<u8>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -218,11 +225,116 @@ pub fn name(board: &Board) -> String {
     family.to_string()
 }
 
+/// One piece's way across the board, or one entry of a pawn's: an advance or a capture. A step to
+/// the third rank is preparation, so it merges into the advance after it (h3-h4 counts as h4).
+#[derive(Clone)]
+struct Trail {
+    color: Color,
+    role: Role,
+    /// Squares passed through, the first being where it set out from.
+    path: Vec<u8>,
+    /// Move number of the last step, and whether that step took something.
+    number: u32,
+    captured: bool,
+    /// A rook that has only moved as part of castling, which `O-O` already says.
+    castled_only: bool,
+}
+
+impl Trail {
+    fn new(color: Color, role: Role, square: Square) -> Trail {
+        Trail { color, role, path: vec![square as u8], number: 0, captured: false, castled_only: false }
+    }
+    fn step(&mut self, to: Square, number: u32, captured: bool) {
+        self.path.push(to as u8);
+        (self.number, self.captured, self.castled_only) = (number, captured, false);
+    }
+    /// It went somewhere, and not just back to where it started.
+    fn counts(&self) -> bool {
+        !self.castled_only && self.path.first() != self.path.last()
+    }
+}
+
+/// The trails of the pieces on the board, and the finished ones: a move still counts after its
+/// piece is traded.
+struct Trails {
+    live: HashMap<Square, Trail>,
+    done: Vec<Trail>,
+}
+
+impl Trails {
+    fn new(board: &Board) -> Trails {
+        let live = board.occupied().into_iter().filter_map(|s| board.piece_at(s).map(|p| (s, Trail::new(p.color, p.role, s)))).collect();
+        Trails { live, done: Vec::new() }
+    }
+    fn finish(&mut self, trail: Trail) {
+        if trail.counts() {
+            self.done.push(trail);
+        }
+    }
+    fn take(&mut self, square: Square) {
+        if let Some(t) = self.live.remove(&square) {
+            self.finish(t);
+        }
+    }
+    fn walk(&mut self, from: Square, to: Square, number: u32, captured: bool, promotion: Option<Role>) {
+        let Some(mut t) = self.live.remove(&from) else { return };
+        let color = t.color;
+        if t.role != Role::Pawn {
+            t.step(to, number, captured);
+            self.live.insert(to, t);
+            return;
+        }
+        if captured {
+            // the advances so far are one entry, the capture another
+            self.finish(t);
+            let mut capture = Trail::new(color, Role::Pawn, from);
+            capture.step(to, number, true);
+            self.finish(capture);
+            t = Trail::new(color, Role::Pawn, to);
+        } else {
+            // an advance past the third rank is a move of its own: ...c5 stays listed after ...c4
+            let last = t.path[t.path.len() - 1] / 8;
+            let rank = if color == Color::White { last } else { 7 - last };
+            if t.path.len() > 1 && rank > 2 {
+                self.finish(t);
+                t = Trail::new(color, Role::Pawn, from);
+            }
+            t.step(to, number, false);
+        }
+        if let Some(role) = promotion {
+            self.finish(t);
+            t = Trail::new(color, role, to);
+        }
+        self.live.insert(to, t);
+    }
+    fn castle(&mut self, king: Square, rook: Square, number: u32) {
+        let rank = king.rank();
+        let short = rook.file() > king.file();
+        let (kf, rf) = if short { (File::G, File::F) } else { (File::C, File::D) };
+        let (k, r) = (self.live.remove(&king), self.live.remove(&rook));
+        if let Some(mut k) = k {
+            let to = Square::from_coords(kf, rank);
+            k.step(to, number, false);
+            self.live.insert(to, k);
+        }
+        if let Some(mut r) = r {
+            let to = Square::from_coords(rf, rank);
+            let unmoved = r.path.len() == 1;
+            r.step(to, number, false);
+            r.castled_only = unmoved;
+            self.live.insert(to, r);
+        }
+    }
+    fn finished(mut self) -> Vec<Trail> {
+        self.done.extend(self.live.into_values().filter(Trail::counts));
+        self.done
+    }
+}
+
 struct Game {
     structure: String,
     result: u8,
-    /// (side, from, to) of every piece that ended somewhere else than it stands now
-    routes: Vec<(usize, u8, u8, Role)>,
+    routes: Vec<Trail>,
 }
 
 fn follow(start: &Chess, sample: &Sample, plies: usize) -> Option<Game> {
@@ -230,78 +342,112 @@ fn follow(start: &Chess, sample: &Sample, plies: usize) -> Option<Game> {
         return None;
     }
     let mut pos = start.clone();
-    // where each piece now on the board came from
-    let mut origin: HashMap<Square, Square> = start.board().occupied().into_iter().map(|s| (s, s)).collect();
+    let mut trails = Trails::new(start.board());
     for &m in sample.moves.iter().take(plies) {
-        match m {
-            Move::Normal { from, to, .. } => {
-                if let Some(o) = origin.remove(&from) {
-                    origin.insert(to, o);
-                }
-            }
-            Move::EnPassant { from, to } => {
-                origin.remove(&Square::from_coords(to.file(), from.rank()));
-                if let Some(o) = origin.remove(&from) {
-                    origin.insert(to, o);
-                }
-            }
-            Move::Castle { king, rook } => {
-                let rank = king.rank();
-                let short = rook.file() > king.file();
-                let (kf, rf) = if short { (shakmaty::File::G, shakmaty::File::F) } else { (shakmaty::File::C, shakmaty::File::D) };
-                let (k, r) = (origin.remove(&king), origin.remove(&rook));
-                if let Some(o) = k {
-                    origin.insert(Square::from_coords(kf, rank), o);
-                }
-                if let Some(o) = r {
-                    origin.insert(Square::from_coords(rf, rank), o);
-                }
-            }
-            Move::Put { .. } => {}
-        }
         if !pos.is_legal(m) {
             return None;
         }
+        let number = pos.fullmoves().get();
+        match m {
+            Move::Normal { from, to, capture, promotion, .. } => {
+                if capture.is_some() {
+                    trails.take(to);
+                }
+                trails.walk(from, to, number, capture.is_some(), promotion);
+            }
+            Move::EnPassant { from, to } => {
+                trails.take(Square::from_coords(to.file(), from.rank()));
+                trails.walk(from, to, number, true, None);
+            }
+            Move::Castle { king, rook } => trails.castle(king, rook, number),
+            Move::Put { .. } => {}
+        }
         pos.play_unchecked(m);
     }
-    let board = pos.board();
-    let routes = origin
-        .into_iter()
-        .filter(|(now, was)| now != was)
-        .filter_map(|(now, was)| {
-            let p = board.piece_at(now)?;
-            Some((usize::from(!p.color.is_white()), was as u8, now as u8, p.role))
-        })
-        .collect();
-    Some(Game { structure: name(board), result: sample.result, routes })
+    Some(Game { structure: name(pos.board()), result: sample.result, routes: trails.finished() })
 }
 
 fn routes(games: &[&Game], side: usize) -> Vec<Route> {
-    let mut count: BTreeMap<(u8, u8), (usize, Role)> = BTreeMap::new();
-    for g in games {
-        for &(s, from, to, role) in &g.routes {
-            if s == side {
-                count.entry((from, to)).or_insert((0, role)).0 += 1;
+    let color = if side == 0 { Color::White } else { Color::Black };
+    // each game's entries by where they start and end, once each, the earliest
+    let per_game: Vec<BTreeMap<(u8, u8), &Trail>> = games
+        .iter()
+        .map(|g| {
+            let mut own: BTreeMap<(u8, u8), &Trail> = BTreeMap::new();
+            for t in g.routes.iter().filter(|t| t.color == color) {
+                let kept = own.entry((t.path[0], t.path[t.path.len() - 1])).or_insert(t);
+                if t.number < kept.number {
+                    *kept = t;
+                }
             }
-        }
+            own
+        })
+        .collect();
+    #[derive(Default)]
+    struct Count<'a> {
+        games: usize,
+        captures: usize,
+        role: Option<Role>,
+        ways: BTreeMap<&'a [u8], usize>,
+        numbers: Vec<u32>,
     }
-    let mut common: Vec<_> = count.into_iter().filter(|(_, (n, _))| *n as f64 >= TYPICAL * games.len() as f64).collect();
-    common.sort_by(|a, b| b.1 .0.cmp(&a.1 .0).then(a.0.cmp(&b.0)));
-    common
+    let mut count: BTreeMap<(u8, u8), Count> = BTreeMap::new();
+    for (&key, t) in per_game.iter().flatten() {
+        let c = count.entry(key).or_default();
+        c.games += 1;
+        c.captures += usize::from(t.captured);
+        c.role = Some(t.role);
+        *c.ways.entry(&t.path).or_default() += 1;
+        c.numbers.push(t.number);
+    }
+    let mut common: Vec<_> = count.into_iter().filter(|(_, c)| c.games as f64 >= TYPICAL * games.len() as f64).collect();
+    common.sort_by(|a, b| b.1.games.cmp(&a.1.games).then(a.0.cmp(&b.0)));
+    let mut list: Vec<Route> = common
         .into_iter()
         .take(ROUTES)
-        .map(|((from, to), (n, role))| {
+        .filter_map(|((from, to), Count { games: n, captures, role, ways, mut numbers })| {
+            let role = role?;
+            numbers.sort_unstable();
+            let by = numbers[(numbers.len() - 1) / 2];
+            // most played, the shorter one on a tie
+            let path = ways.into_iter().max_by_key(|&(p, k)| (k, std::cmp::Reverse(p.len()))).map_or_else(|| vec![from, to], |(p, _)| p.to_vec());
             let target = Square::new(to as u32);
             let castled = role == Role::King && (from as i32 - to as i32).abs() == 2;
             let text = match role {
                 Role::Pawn if Square::new(from as u32).file() != target.file() => format!("{}x{target}", Square::new(from as u32).file().char()),
                 Role::Pawn => target.to_string(),
                 _ if castled => if to > from { "O-O".into() } else { "O-O-O".into() },
-                r => format!("{}{target}", r.upper_char()),
+                r => {
+                    let squares: Vec<String> = path[1..].iter().map(|&s| Square::new(s as u32).to_string()).collect();
+                    let mut way = squares.join("-");
+                    // most games got to the last square by taking something there
+                    if 2 * captures > n {
+                        match way.rfind('-') {
+                            Some(i) => way.replace_range(i..=i, "x"),
+                            None => way.insert(0, 'x'),
+                        }
+                    }
+                    format!("{}{way}", r.upper_char())
+                }
             };
-            Route { from, to, text, pct: (100.0 * n as f64 / games.len() as f64).round() as u8 }
+            let pct = (100.0 * n as f64 / games.len() as f64).round() as u8;
+            Some(Route { from, to, path, text, pct, by, before_next: None })
         })
-        .collect()
+        .collect();
+    list.sort_by(|a, b| a.by.cmp(&b.by).then(b.pct.cmp(&a.pct)));
+    for i in 1..list.len() {
+        let (a, b) = ((list[i - 1].from, list[i - 1].to), (list[i].from, list[i].to));
+        let (mut both, mut first) = (0usize, 0.0);
+        for own in &per_game {
+            if let (Some(x), Some(y)) = (own.get(&a), own.get(&b)) {
+                both += 1;
+                // the same move (castling) counts half
+                first += if x.number < y.number { 1.0 } else if x.number == y.number { 0.5 } else { 0.0 };
+            }
+        }
+        list[i - 1].before_next = (both > 0).then(|| (100.0 * first / both as f64).round() as u8);
+    }
+    list
 }
 
 /// Every structure found and how often, for tuning the rules.
@@ -371,10 +517,8 @@ mod tests {
         assert_eq!(named("e4 e6 d4 d5 e5 c5 c3 Nc6"), "French, advance chain");
     }
 
-    #[test]
-    fn groups_games_and_follows_pieces() {
-        let start = Chess::default();
-        let line = "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6 c3 O-O Re1 a6 Bb3 Ba7 h3 h6 Nbd2 Re8 Nf1 Be6 Ng3 Qd7";
+    /// The one group formed by thirty copies of a game.
+    fn grouped(line: &str) -> Structures {
         let sample = || {
             let mut pos = Chess::default();
             let moves = line
@@ -388,11 +532,54 @@ mod tests {
             Sample { moves, result: 0 }
         };
         let samples: Vec<Sample> = (0..30).map(|_| sample()).collect();
-        let found = group(&start, 0, &samples);
+        group(&Chess::default(), 0, &samples)
+    }
+
+    fn texts(routes: &[Route]) -> Vec<&str> {
+        routes.iter().map(|r| r.text.as_str()).collect()
+    }
+
+    #[test]
+    fn groups_games_and_follows_pieces() {
+        let found = grouped("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6 c3 O-O Re1 a6 Bb3 Ba7 h3 h6 Nbd2 Re8 Nf1 Be6 Ng3 Qd7");
         assert_eq!(found.groups.len(), 1);
         let g = &found.groups[0];
         assert_eq!((g.name.as_str(), g.pct, g.white_score), ("Closed e4 e5 (d3)", 100, 100.0));
         // the knight's tour from b1 to g3 is one route
-        assert!(g.white.iter().any(|r| r.text == "Ng3" && r.from == Square::B1 as u8));
+        let tour = [Square::B1, Square::D2, Square::F1, Square::G3].map(|s| s as u8);
+        assert!(g.white.iter().any(|r| r.text == "Nd2-f1-g3" && r.path == tour));
+        assert!(g.white.windows(2).all(|w| w[0].by <= w[1].by && w[0].before_next >= Some(50)), "{:?}", g.white);
+    }
+
+    #[test]
+    fn a_traded_pawn_keeps_its_moves() {
+        let found = grouped("e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 cxd4 cxd4 Nh6 b4 Nf5 Bb2 Be7 g4 Nh4 Nxh4 Bxh4 Nc3 Bd7");
+        let g = &found.groups[0];
+        let black = texts(&g.black);
+        assert!(black.contains(&"c5") && black.contains(&"cxd4"), "{black:?}");
+    }
+
+    #[test]
+    fn a_later_advance_does_not_hide_the_break() {
+        let found = grouped("e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 c4 Nbd2 Na5 Rb1 Bd7 h4 Ne7 h5 h6 g3 O-O-O Bh3 Kb8");
+        let black = texts(&found.groups[0].black);
+        assert!(black.contains(&"c5") && black.contains(&"c4"), "{black:?}");
+    }
+
+    #[test]
+    fn a_traded_piece_keeps_its_route() {
+        let found = grouped("e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1 Bg4 f3 Bd7 Nc3 O-O-O Be3 b6");
+        let white = &found.groups[0].white;
+        let way = [Square::F1, Square::B5, Square::C6].map(|s| s as u8);
+        assert!(white.iter().any(|r| r.text == "Bb5xc6" && r.path == way), "{:?}", texts(white));
+    }
+
+    #[test]
+    fn castling_and_double_advances_are_listed_once() {
+        // the last twelve half-moves go back and forth, so they add nothing
+        let found = grouped("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 h3 a6 h4 a5 Nc3 Rb8 Nb1 Ra8 Nc3 Rb8 Nb1 Ra8 Nc3 Rb8 Nb1 Ra8");
+        let white = texts(&found.groups[0].white);
+        assert_eq!(white, ["e4", "Nf3", "Bc4", "O-O", "h4"]);
+        assert_eq!(texts(&found.groups[0].black), ["e5", "Nc6", "Bc5", "Nf6", "a5"]);
     }
 }

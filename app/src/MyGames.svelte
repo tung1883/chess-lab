@@ -4,12 +4,13 @@
   import Tabs from "./ui/Tabs.svelte";
   import Select from "./ui/Select.svelte";
   import FilePick from "./ui/FilePick.svelte";
+  import Switch from "./ui/Switch.svelte";
   import { invoke, listen, moveNo, START } from "./lib.js";
   import { openExplorer, openReview } from "./store.svelte.js";
   import { sb } from "./sb.js";
 
   let { active = true } = $props();
-  let site = $state("chess.com");
+  let site = $state(localStorage.getItem("chesslab.site") ?? "chess.com");
   let name = $state(localStorage.getItem("name") ?? "");
   let text = $state("");
   let speed = $state("");
@@ -81,11 +82,55 @@
   // the trainer can mine puzzles from these games
   $effect(() => { invoke("set_games", { text }); });
 
+  // ---- sync: games are kept between runs, and new ones fetched when this screen is opened ----
+  let sync = $state(localStorage.getItem("chesslab.sync") === "1");
+  let synced = $state("");
+  let started = false;
+  const chunks = (t) => t.split(/\n\s*\n(?=\[Event )/).map((g) => g.trim()).filter(Boolean);
+  const when = (g) => {
+    const t = tags(g);
+    return Date.parse(`${(t.UTCDate || t.Date || "").replaceAll(".", "-")}T${t.UTCTime || "00:00:00"}Z`) || 0;
+  };
+  async function update() {
+    const had = chunks(text || (await invoke("my_games_load")));
+    if (had.length) text = had.join("\n\n");
+    busy = "Downloading…";
+    error = "";
+    try {
+      const newest = had.reduce((m, g) => Math.max(m, when(g)), 0);
+      const known = new Set(had);
+      const fresh = chunks(await invoke("download_games", { site, user: name, since: newest })).filter((g) => !known.has(g));
+      if (fresh.length) {
+        text = [...fresh, ...had].join("\n\n");
+        await invoke("my_games_save", { text });
+      }
+      synced = fresh.length ? `${fresh.length.toLocaleString()} new games.` : "No new games.";
+      busy = "";
+      if (fresh.length) await run();
+    } catch (e) {
+      error = String(e);
+    }
+    busy = "";
+  }
+  function keep() {
+    localStorage.setItem("chesslab.sync", sync ? "1" : "0");
+    localStorage.setItem("chesslab.site", site);
+    localStorage.setItem("name", name);
+    if (sync && name.trim()) update();
+  }
+  $effect(() => {
+    if (active && !started) {
+      started = true;
+      if (sync && name.trim()) update();
+    }
+  });
+
   async function download() {
     busy = "Downloading…";
     error = "";
     try {
       text = await invoke("download_games", { site, user: name });
+      if (sync) await invoke("my_games_save", { text });
       if (!text.trim()) error = "No games came back.";
     } catch (e) {
       error = String(e);
@@ -126,6 +171,10 @@
           <div class="field"><span class="lbl">Site</span><Seg items={["chess.com", "lichess"]} bind:value={site} label="Site" /></div>
           <button class="btn" onclick={download} disabled={!!busy || !name.trim()} title="Sends the user name to that site and downloads every game">{busy.startsWith("Downloading") ? busy : "Download games"}</button>
         </div>
+        <div class="hx">
+          <Switch bind:checked={sync} label="Keep in sync" onchange={(v) => { sync = v; keep(); }} />
+          <span class="small">{synced || "Fetches new games when you open this screen, and checks them."}</span>
+        </div>
         <FilePick onload={(t) => (text = t)} />
         {#if loaded}<span class="small">{loaded.toLocaleString()} games loaded</span>{/if}
         <div class="form f2">
@@ -161,11 +210,11 @@
               </div>
               {#if leak}
                 <div style="display:flex;gap:16px;flex-wrap:wrap">
-                  <div style="width:min(300px,100%);aspect-ratio:1;position:relative"><Board fen={pos.fen} flip={!leak.white} arrows={[{ path: leak.played_squares, color: "#ca3431" }, { path: leak.better_squares, color: "#81b64c" }]} /></div>
+                  <div style="width:min(300px,100%);aspect-ratio:1;position:relative"><Board fen={pos.fen} flip={!leak.white} arrows={[{ path: leak.played_squares, color: "#e8890c" }, { path: leak.better_squares, color: "#2f7fd1" }]} /></div>
                   <div style="flex:1;min-width:240px" class="stack">
                     <div><b>{moveNumber(leak)} {leak.played}</b> costs you <b class="red">{leak.win_before - leak.win_after} points</b> of winning chance</div>
                     <div class="small">Played {leak.times} times, scored {leak.score}%. Winning chances go from {leak.win_before}% to {leak.win_after}%.{#if leak.punishment} The punishment: {leak.punishment}{/if}</div>
-                    <div><b class="green-t">Instead: {leak.better}</b><div class="small">{leak.instead}</div></div>
+                    <div><b style="color:#2f7fd1">Instead: {leak.better}</b><div class="small">{leak.instead}</div></div>
                     <div><button class="btn sm" onclick={() => openExplorer(null, [...leak.path])}>See the plans here →</button></div>
                   </div>
                 </div>

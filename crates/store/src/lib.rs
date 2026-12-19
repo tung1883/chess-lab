@@ -2,12 +2,14 @@
 
 mod build;
 mod format;
+mod links;
 mod query;
 
 pub use build::{build, BuildReport};
 pub use cbh::RawMove;
 pub use format::{unpack, Record};
-pub use query::{Filter, Hit, MoveStat, Stats, Store};
+pub use links::link;
+pub use query::{Filter, Hit, MoveStat, Stats, Store, GameFilter};
 
 use shakmaty::zobrist::Zobrist64;
 use shakmaty::{Chess, EnPassantMode, Position};

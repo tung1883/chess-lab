@@ -145,6 +145,7 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
     let mut games_out = resume_file(&out.join("games.bin"), (cp.games * GAME_RECORD) as u64, 1 << 20)?;
     let mut moves_out = resume_file(&out.join("moves.bin"), cp.plies * 2, 1 << 20)?;
     let mut starts_out = resume_file(&out.join("starts.tsv"), cp.starts_len, 1 << 16)?;
+    let mut links_out = resume_file(&out.join("links.bin"), (cp.games * 4) as u64, 1 << 16)?;
     let mut buckets = (0..BUCKETS)
         .map(|b| resume_file(&pos_dir.join(format!("{b:03x}.bin")), cp.bucket_lens[b], 1 << 16))
         .collect::<Result<Vec<_>>>()?;
@@ -153,11 +154,12 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
         let stop = (start + CHUNK).min(end);
         let parsed: Vec<_> = (start..stop).into_par_iter().map(|i| parse(&db, i, max_ply)).collect();
         let mut record_bytes = Vec::with_capacity(CHUNK * GAME_RECORD);
-        for p in parsed {
+        for (i, p) in (start..stop).zip(parsed) {
             let Some(mut p) = p else {
                 cp.skipped += 1;
                 continue;
             };
+            links_out.write_all(&crate::links::entry(&db, i).to_le_bytes())?;
             p.record.moves_at = cp.plies;
             p.record.write(&mut record_bytes);
             for m in &p.moves {
@@ -184,6 +186,7 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
         games_out.flush()?;
         moves_out.flush()?;
         starts_out.flush()?;
+        links_out.flush()?;
         for b in &mut buckets {
             b.flush()?;
         }
@@ -191,7 +194,7 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
         cp.save(&state)?;
         progress("reading games", stop - 1, end - 1);
     }
-    drop((games_out, moves_out, starts_out, buckets));
+    drop((games_out, moves_out, starts_out, links_out, buckets));
 
     // sort each bucket in memory; a few at a time to bound memory use
     let ids: Vec<usize> = (0..BUCKETS).collect();

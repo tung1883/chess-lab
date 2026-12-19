@@ -31,11 +31,19 @@ pub struct Settings {
     pub index: String,
 }
 
+/// The root of the system drive on Windows, where paths stay short; the home folder elsewhere.
+fn default_index() -> String {
+    match std::env::var_os("HOME") {
+        Some(home) if !cfg!(windows) => PathBuf::from(home).join("chess-lab-index").display().to_string(),
+        _ => r"C:\chess-lab-index".into(),
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
             database: String::new(),
-            index: r"C:\chess-lab-index".into(),
+            index: default_index(),
         }
     }
 }
@@ -80,7 +88,7 @@ fn reply<T>(r: Result<T>) -> Reply<T> {
 }
 
 fn engine_path() -> Result<PathBuf> {
-    engine::find().ok_or_else(|| anyhow!("Stockfish was not found. Set STOCKFISH_PATH or put stockfish.exe on PATH."))
+    engine::find().ok_or_else(|| anyhow!("Stockfish was not found. Set STOCKFISH_PATH or put Stockfish on PATH."))
 }
 
 fn workers() -> usize {

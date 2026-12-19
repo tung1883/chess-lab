@@ -56,7 +56,14 @@ pub fn open_lichess(url: String) -> Reply<()> {
         if !url.starts_with("https://lichess.org/") || !plain {
             return Err(anyhow!("not a Lichess address"));
         }
-        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn()?;
+        let (program, args): (&str, &[&str]) = if cfg!(windows) {
+            ("rundll32", &["url.dll,FileProtocolHandler"])
+        } else if cfg!(target_os = "macos") {
+            ("open", &[])
+        } else {
+            ("xdg-open", &[])
+        };
+        std::process::Command::new(program).args(args).arg(&url).spawn()?;
         Ok(())
     })())
 }

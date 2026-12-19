@@ -4,7 +4,7 @@ mod install;
 mod score;
 mod uci;
 
-pub use install::{download, engine_dir};
+pub use install::{download, engine_dir, EXE};
 pub use score::Score;
 pub use uci::{Analysis, Analyzer, Engine, EngineOpts};
 
@@ -21,16 +21,16 @@ pub fn find() -> Option<PathBuf> {
             return Some(p);
         }
     }
-    if let Some(p) = engine_dir().map(|d| d.join("stockfish.exe")).filter(|p| p.is_file()) {
+    if let Some(p) = engine_dir().map(|d| d.join(EXE)).filter(|p| p.is_file()) {
         return Some(p);
     }
-    if let Some(p) = std::env::var_os("APPDATA").map(|a| Path::new(&a).join("spiel").join("engine").join("stockfish.exe")) {
+    if let Some(p) = std::env::var_os("APPDATA").map(|a| Path::new(&a).join("spiel").join("engine").join(EXE)) {
         if p.is_file() {
             return Some(p);
         }
     }
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|d| d.join("stockfish.exe")).find(|p| p.is_file())
+    std::env::split_paths(&path).map(|d| d.join(EXE)).find(|p| p.is_file())
 }
 
 /// Analyses every position, `workers` single-threaded engines at once. Results keep the input

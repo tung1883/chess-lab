@@ -24,7 +24,7 @@ const W = {
   Explorer: "Khám phá", "My games": "Ván của tôi", Review: "Xem lại", Train: "Luyện tập", Settings: "Cài đặt",
   // explorer
   Auto: "Tự động", Opening: "Khai cuộc", Middlegame: "Trung cuộc", Endgame: "Tàn cuộc", Phase: "Giai đoạn",
-  "Players rated": "Người chơi có hạng", any: "bất kỳ", "Board tools": "Công cụ bàn cờ", "Flip board": "Lật bàn cờ", "Flip board (F)": "Lật bàn cờ (F)",
+  any: "bất kỳ", "Board tools": "Công cụ bàn cờ", "Flip board": "Lật bàn cờ", "Flip board (F)": "Lật bàn cờ (F)",
   "Set up a position": "Thiết lập thế cờ", "Move record": "Bảng nước đi", "Move controls": "Điều khiển nước đi", "First position": "Thế cờ đầu",
   "Previous move": "Nước trước", "Next move": "Nước sau", "Last position": "Thế cờ cuối", Moves: "Nước đi", Start: "Bắt đầu", "Starting position": "Thế cờ ban đầu",
   "Looking…": "Đang tìm…", Analysis: "Phân tích", "Next moves": "Nước đi tiếp", Plans: "Kế hoạch", Structures: "Cấu trúc", Games: "Ván cờ",

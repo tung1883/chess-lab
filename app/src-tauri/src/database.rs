@@ -229,7 +229,7 @@ fn from_index(state: &AppState, store: &Store, id: u32) -> Result<GameView> {
     };
     // without the database the moves still show, just not the notes
     if let (Some((record, notes)), Ok(db)) = (store.link_of(id), database(state)) {
-        if record < db.len() && db.header(record).white_id() == r.white && annotated(&db, record, &mut view).is_some() {
+        if record > 0 && record < db.len() && db.header(record).white_id() == r.white && annotated(&db, record, &mut view).is_some() {
             view.annotated = notes;
             return Ok(view);
         }

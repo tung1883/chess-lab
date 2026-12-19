@@ -75,6 +75,8 @@ pub struct BuildReport {
     pub games: usize,
     pub skipped: usize,
     pub positions: u64,
+    /// Games read, kept or not.
+    pub seen: usize,
 }
 
 struct Parsed {
@@ -127,6 +129,11 @@ fn parse(db: &Database, i: usize, max_ply: u8) -> Option<Parsed> {
 
 /// Builds the store for `cbh` in `out`, continuing an interrupted build; `meta.txt` marks completion.
 pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, progress: &dyn Fn(&str, usize, usize)) -> Result<BuildReport> {
+    let is = |ext: &str| cbh_path.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext));
+    if is("pgn") || is("zst") {
+        let filter = crate::PgnFilter { limit, ..Default::default() };
+        return crate::build_pgn(cbh_path, out, max_ply, filter, progress);
+    }
     let db = Database::open(cbh_path)?;
     let end = limit.map_or(db.len(), |n| (n + 1).min(db.len()));
     if end > MAX_GAMES {
@@ -196,11 +203,17 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
     }
     drop((games_out, moves_out, starts_out, links_out, buckets));
 
+    sort_and_finish(out, cp.games, max_ply, cp.positions, progress)?;
+    fs::remove_file(&state)?;
+    Ok(BuildReport { games: cp.games, skipped: cp.skipped, positions: cp.positions, seen: end - 1 })
+}
+
+pub(crate) fn sort_and_finish(out: &Path, games: usize, max_ply: u8, positions: u64, progress: &dyn Fn(&str, usize, usize)) -> Result<()> {
     // sort each bucket in memory; a few at a time to bound memory use
     let ids: Vec<usize> = (0..BUCKETS).collect();
     for (n, group) in ids.chunks(SORTERS).enumerate() {
         group.par_iter().try_for_each(|b| -> Result<()> {
-            let path = pos_dir.join(format!("{b:03x}.bin"));
+            let path = out.join("pos").join(format!("{b:03x}.bin"));
             let data = fs::read(&path)?;
             let mut entries: Vec<(u64, u32)> = data
                 .chunks_exact(ENTRY)
@@ -219,7 +232,6 @@ pub fn build(cbh_path: &Path, out: &Path, max_ply: u8, limit: Option<usize>, pro
         })?;
         progress("sorting the index", (n + 1) * SORTERS, BUCKETS);
     }
-    fs::write(out.join("meta.txt"), format!("games={}\nmax_ply={max_ply}\npositions={}\n", cp.games, cp.positions))?;
-    fs::remove_file(&state)?;
-    Ok(BuildReport { games: cp.games, skipped: cp.skipped, positions: cp.positions })
+    fs::write(out.join("meta.txt"), format!("games={games}\nmax_ply={max_ply}\npositions={positions}\n"))?;
+    Ok(())
 }

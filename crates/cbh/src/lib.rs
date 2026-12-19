@@ -9,7 +9,7 @@ mod tables;
 
 pub use annotations::{read as read_annotations, Annotation, Note};
 pub use decode::{decode, Node, Promotion, RawMove, Setup, Tree};
-pub use pgn::{annotated_movetext, movetext, to_move};
+pub use pgn::{annotated_movetext, from_move, movetext, to_move};
 pub use records::{eco_name, player_name, tournament, GameResult, Header, HEADER_RECORD};
 
 use anyhow::{Context, Result};

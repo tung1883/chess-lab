@@ -39,7 +39,8 @@ cargo test --workspace
 
 ```
 lab convert <base.cbh> <out.pgn>      # variations, comments, symbols and arrows
-lab index   <base.cbh> <folder>       # game store and position index
+lab index   <base.cbh> <folder>       # game store and position index; a .pgn or .pgn.zst works too
+lab lichess <folder>                  # index the free Lichess broadcast games, downloading them
 lab link    <base.cbh> <folder>       # connect an old index to the annotations
 lab query   <folder> --moves "e4 c5"  # results and next moves
 lab plans   <folder> --moves "e4 c5"  # both sides' plans, as JSON
@@ -52,12 +53,12 @@ lab verify  <base.cbh> <export.db>    # decoder against a cbh2pgn SQLite export
 
 ## The decoder
 
-- All 10,546,690 decodable main lines of Mega Database 2024 match the Python
+- All 10,546,690 decodable main lines of a 10.5 million game ChessBase database match the Python
   reference; variations match on a sample of 6,953 games (`tools/diff_variations.py`).
 - Chess960, "special encoding" and non-encoded records are not decoded.
 - Annotations: text, symbols, arrows and coloured squares. The layout was checked
   against all annotated games (`lab check-annotations`); other entry types are
   skipped.
-- Indexing Mega Database 2024 gives 573 million positions in 8.9 GB, built in 90 s.
+- Indexing it gives 573 million positions in 8.9 GB, built in 90 s.
 
 Do not commit a database, an index or anything copied out of a commercial one.

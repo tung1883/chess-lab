@@ -2,10 +2,13 @@
 
 ## First run
 
-1. Open **Settings** and give the path of your ChessBase database (`.cbh`) and a
-   folder for the index.
-2. Press **Build index**. Mega Database 2024 (10.5 million games) makes an index
-   of about 9 GB. An interrupted build continues where it stopped.
+1. Open **Settings**. Either press **Download games** for the free set
+   (tournament games broadcast on Lichess, players rated 2200 or more), or give
+   the path of your own ChessBase database (`.cbh`) or PGN file and a folder for
+   the index.
+2. For your own file, press **Build index**. A database of 10 million games
+   makes an index of about 9 GB. An interrupted ChessBase build continues
+   where it stopped; a PGN build or a download starts again.
 3. If Stockfish is not found, press **Download Stockfish**.
 
 The database is only read. An index built from a commercial database is for your

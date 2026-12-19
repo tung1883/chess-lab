@@ -37,6 +37,16 @@ enum Command {
         #[arg(long)]
         limit: Option<usize>,
     },
+    /// Build an index from the free Lichess broadcast database: over-the-board tournament games,
+    /// downloaded as they are read.
+    Lichess {
+        out: PathBuf,
+        /// Stop early, after this many games.
+        #[arg(long)]
+        games: Option<usize>,
+        #[arg(long, default_value_t = store::LICHESS_FILTER.min_elo)]
+        min_elo: u16,
+    },
     /// Games and next moves at a position.
     Query {
         index: PathBuf,
@@ -152,6 +162,15 @@ fn main() -> Result<()> {
         Command::Convert { cbh, pgn, limit } => convert::convert(&cbh, &pgn, limit),
         Command::Verify { cbh, sqlite } => verify::verify(&cbh, &sqlite),
         Command::Index { cbh, out, max_ply, limit } => index::index(&cbh, &out, max_ply, limit),
+        Command::Lichess { out, games, min_elo } => {
+            let started = std::time::Instant::now();
+            let filter = store::PgnFilter { min_elo, limit: games, ..store::LICHESS_FILTER };
+            let report = store::build_lichess(&out, store::DEFAULT_MAX_PLY, filter, &|stage, done, total| {
+                eprintln!("{stage}: {done}/{total} after {} s", started.elapsed().as_secs());
+            })?;
+            println!("kept {} of {} games read, {} positions, {} s", report.games, report.seen, report.positions, started.elapsed().as_secs());
+            Ok(())
+        }
         Command::Query { index: dir, fen, moves, min_elo, player } => {
             index::query(&dir, fen.as_deref(), moves.as_deref(), store::Filter { min_elo, player, ..Default::default() })
         }

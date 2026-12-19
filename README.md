@@ -28,7 +28,7 @@
 
 Knowing the next move only gets you so far. Once your opponent leaves the line
 you remember, what helps is knowing what you are trying to do. Chess Lab learns
-that from your ChessBase database and helps you train it:
+that from a database of games and helps you train it:
 
 1. **Plans.** See what strong players went on to do from your position, for both
    sides: how often, by which move, and how it scored.
@@ -40,7 +40,7 @@ that from your ChessBase database and helps you train it:
    and turn games into puzzles to solve.
 
 Everything runs on your computer. Chess Lab goes online only when you ask it to:
-to download your games or the Lichess puzzles, to fetch Stockfish, to look up an
+to download your games, the free game set or the Lichess puzzles, to fetch Stockfish, to look up an
 endgame, or to open a position on Lichess.
 
 Chess Lab is an independent project, not affiliated with or endorsed by
@@ -71,8 +71,13 @@ and run it. Chess Lab runs on Windows. It is an early version and the installer
 is not signed, so Windows SmartScreen can warn you: choose **More info**, then
 **Run anyway**. To build it yourself instead, see [Developing Chess Lab](HACKING.md).
 
-You need your own ChessBase database (`.cbh`). None is included. On the Settings
-screen, point Chess Lab at it and press **Build index** once.
+Then give it games, on the Settings screen:
+
+- **No database?** Press **Download games**: over-the-board tournaments broadcast
+  on Lichess, both players 2200 or more: about 275,000 games, ready in ten
+  minutes or so on a fast connection (800 MB to download).
+- **Your own games:** point it at a ChessBase database (`.cbh`) or a PGN file
+  (`.pgn`, `.pgn.zst`) and press **Build index**.
 
 ## Documentation
 
@@ -87,8 +92,8 @@ first, and [Developing Chess Lab](HACKING.md) to build it.
 
 ## Roadmap and Status
 
-Chess Lab is new. It is used by its author, with one database (Mega Database
-2024), and has not yet been used widely.
+Chess Lab is new. It is used by its author, with one large database,
+and has not yet been used widely.
 
 |  #  | Step | Status |
 | :-: | --- | :----: |
@@ -98,7 +103,7 @@ Chess Lab is new. It is used by its author, with one database (Mega Database
 | 4 | Reading `.cbh` databases: search, annotations, analysis | ✅ |
 | 5 | Tactics puzzles | ✅ |
 | 6 | A signed installer | ❌ |
-| 7 | Building the index from PGN, without ChessBase | ❌ |
+| 7 | Building from PGN, and a free game set without ChessBase | ✅ |
 | 8 | Chess960 and "special encoding" records | ❌ |
 | 9 | macOS and Linux | ❌ |
 
@@ -116,5 +121,6 @@ Other projects by the same author:
 
 - CBH record layouts and move tables: [cbh2pgn](https://github.com/asdfjkl/cbh2pgn) by Dominik Klein, MIT ([notice](crates/cbh/NOTICE)).
 - Piece drawings: Colin M.L. Burnett, CC BY-SA 3.0, as bundled with python-chess.
+- Free game set: the [Lichess broadcast database](https://database.lichess.org/#broadcasts), CC BY-SA 4.0, downloaded on request.
 - Puzzles: the [Lichess puzzle database](https://database.lichess.org), CC0, downloaded on request.
 - Engine: [Stockfish](https://stockfishchess.org), GPLv3, downloaded on request and run as a separate program.

@@ -75,7 +75,10 @@ fn record(file: &[u8], id: u32, size: usize) -> Option<&[u8]> {
 /// "Last, First"
 pub fn player_name(cbp: &[u8], id: u32) -> String {
     match record(cbp, id, 67) {
-        Some(r) => format!("{}, {}", text(&r[9..39]), text(&r[39..59])),
+        Some(r) => match (text(&r[9..39]), text(&r[39..59])) {
+            (last, first) if first.is_empty() => last,
+            (last, first) => format!("{last}, {first}"),
+        },
         None => ", ".into(),
     }
 }

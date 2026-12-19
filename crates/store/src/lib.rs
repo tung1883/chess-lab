@@ -3,12 +3,14 @@
 mod build;
 mod format;
 mod links;
+mod pgn;
 mod query;
 
 pub use build::{build, BuildReport};
 pub use cbh::RawMove;
 pub use format::{unpack, Record};
 pub use links::link;
+pub use pgn::{build_file as build_pgn, build_lichess, PgnFilter, LICHESS_FILTER};
 pub use query::{Filter, Hit, MoveStat, Stats, Store, GameFilter};
 
 use shakmaty::zobrist::Zobrist64;

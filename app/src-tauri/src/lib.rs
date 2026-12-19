@@ -289,6 +289,26 @@ fn save_settings(state: State<AppState>, settings: Settings) -> Reply<()> {
     })())
 }
 
+/// A first database for someone without one: tournament games broadcast on Lichess, in a
+/// folder of its own so that no other index is written over. The settings then point at it.
+#[tauri::command(async)]
+fn download_free_games(app: AppHandle, state: State<AppState>) -> Reply<String> {
+    reply((|| {
+        let out = state.data.join("lichess-index");
+        *state.store.lock().unwrap() = None;
+        state.explored.lock().unwrap().clear();
+        let report = store::build_lichess(&out, store::DEFAULT_MAX_PLY, store::LICHESS_FILTER, &|stage, done, total| {
+            let _ = app.emit("progress", (stage, done, total));
+        })?;
+        let settings = Settings { database: String::new(), index: out.display().to_string() };
+        std::fs::write(state.data.join("settings.json"), serde_json::to_vec_pretty(&settings)?)?;
+        *state.settings.lock().unwrap() = settings;
+        *state.database.lock().unwrap() = None;
+        *state.store.lock().unwrap() = None;
+        Ok(format!("Ready: {} games from Lichess.", report.games))
+    })())
+}
+
 #[tauri::command(async)]
 fn build_index(app: AppHandle, state: State<AppState>) -> Reply<String> {
     reply((|| {
@@ -324,6 +344,7 @@ pub fn run() {
             status,
             download_engine,
             build_index,
+            download_free_games,
             games::search_games,
             games::game_pgn,
             database::db_search,

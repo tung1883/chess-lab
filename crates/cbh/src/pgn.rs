@@ -24,6 +24,24 @@ pub fn to_move(pos: &Chess, raw: RawMove) -> Option<Move> {
     .ok()
 }
 
+/// A move as the index stores it.
+pub fn from_move(m: Move) -> RawMove {
+    match m.to_uci(CastlingMode::Standard) {
+        UciMove::Normal { from, to, promotion } => RawMove::Normal {
+            from: from as u8,
+            to: to as u8,
+            promotion: promotion.and_then(|r| match r {
+                Role::Queen => Some(Promotion::Queen),
+                Role::Rook => Some(Promotion::Rook),
+                Role::Bishop => Some(Promotion::Bishop),
+                Role::Knight => Some(Promotion::Knight),
+                _ => None,
+            }),
+        },
+        _ => RawMove::Null,
+    }
+}
+
 /// Plays one decoded move, returning its SAN. `None` if it is not legal here.
 fn play(pos: &mut Chess, raw: RawMove) -> Option<String> {
     if raw == RawMove::Null {
